@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Priority & Gap Analysis — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DOC<b>ASP-2026-01</b></div>
+    <div class="tb-cell">TYPE<b>Assessment</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — read first</b></div>
+    <div class="tb-cell">REVISIT<b>End of Wk 3, 7, 10</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Assessment</span>
+    <h1>Priority &amp; gap analysis</h1>
+    <p>Every topic the target roles demand, tagged against your actual background. Blind spots are named bluntly — that's the point of this page.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="legend"><span class="secno">§1.1</span><span class="sec-title">How to read the tags</span></h2>
+<table>
+  <tr><th>Tag</th><th>Meaning</th><th>Treatment</th></tr>
+  <tr><td><span class="badge C">CRITICAL</span></td><td>Asked in nearly every computational/methods interview; failure here usually ends the loop.</td><td>Weekend deep-study + coded exercise + bank drilling</td></tr>
+  <tr><td><span class="badge H">HIGH</span></td><td>Frequently probed; strong answers differentiate you.</td><td>Full module pass + selected exercises</td></tr>
+  <tr><td><span class="badge M">MEDIUM</span></td><td>Comes up in some loops or as follow-ups.</td><td>One focused pass; know the vocabulary and one example</td></tr>
+  <tr><td><span class="badge N">NICE</span></td><td>Bonus depth; mention only if you genuinely know it.</td><td>Skim; never bluff</td></tr>
+  <tr><td><span class="badge flag">ADDED</span></td><td>Topic the role needs that <em>you didn't list</em> — added per your instruction to flag such items.</td><td>—</td></tr>
+</table>
+
+<h2 id="matrix"><span class="secno">§1.2</span><span class="sec-title">Full topic matrix</span></h2>
+<table>
+  <tr><th>Topic</th><th>Priority</th><th>Your current level</th><th>Gap & verdict</th><th>Module</th></tr>
+  <tr><td>Linear algebra (eig, SVD, PD matrices, conditioning)</td><td><span class="badge C">C</span></td><td>M.Tech-level, 2+ yrs unused</td><td>Rusty, recoverable fast. Foundation for everything else — do first.</td><td><a href="mod-math.html">Math</a></td></tr>
+  <tr><td>Vector/tensor calculus, index notation</td><td><span class="badge C">C</span></td><td>Used in thesis (phase-field PDEs)</td><td>Moderate gap; you've seen it, must be able to derive divergence theorem usage in weak forms.</td><td><a href="mod-math.html">Math</a></td></tr>
+  <tr><td>Calculus of variations / energy principles</td><td><span class="badge H">H</span></td><td>Coursework only</td><td>Needed to connect minimum PE ↔ weak form. Medium effort.</td><td><a href="mod-math.html">Math</a></td></tr>
+  <tr><td>Root finding & nonlinear equations (Newton, quasi-Newton)</td><td><span class="badge C">C</span></td><td>Conceptual (you ran NR solvers daily)</td><td>You used it; now own the math: convergence rates, line search, when NR fails.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>Linear solvers: LU/Cholesky, sparse, CG, preconditioning</td><td><span class="badge C">C</span></td><td>Black-box user (ANSYS sparse/PCG)</td><td><strong>Major gap.</strong> "Which solver does ANSYS use and why" is a classic question you currently can't answer deeply.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>Numerical integration (Gauss quadrature)</td><td><span class="badge C">C</span></td><td>Knows the words</td><td>Must derive 2-point Gauss and explain full vs reduced integration consequences.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>Eigenvalue problems (modal, buckling, power iteration, Lanczos)</td><td><span class="badge H">H</span></td><td>User-level (HCF modal work)</td><td>You did HCF — interviewers WILL bridge from your CV to Lanczos. Prepare the bridge.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>ODE integration: explicit/implicit, Newmark, stability</td><td><span class="badge H">H</span></td><td>Coursework</td><td>Windmilling/dynamic loadcases on your CV invite this. Medium gap.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>Floating point, error, conditioning</td><td><span class="badge H">H</span></td><td>Weak</td><td>Cheap to fix, high signal in methods interviews.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>Weak form, Galerkin, weighted residuals</td><td><span class="badge C">C</span></td><td>M.Tech, faded</td><td><strong>The core interview topic for FEA-math roles.</strong> Must derive 1D bar and 2D Poisson cold.</td><td><a href="mod-fea-core.html">FEA core</a></td></tr>
+  <tr><td>Shape functions, isoparametric mapping, Jacobian</td><td><span class="badge C">C</span></td><td>Conceptual</td><td>Must hand-compute a Q4 Jacobian and explain when it goes singular.</td><td><a href="mod-fea-core.html">FEA core</a></td></tr>
+  <tr><td>Element pathologies: locking, hourglassing</td><td><span class="badge C">C</span></td><td>Has seen symptoms in practice</td><td>You have war stories (contact/plasticity models) — attach theory to them.</td><td><a href="mod-fea-core.html">FEA core</a></td></tr>
+  <tr><td>Convergence, error estimation, patch test</td><td><span class="badge H">H</span></td><td>Practical mesh-convergence only</td><td>Upgrade "I refined the mesh until stress stabilized" to a priori/a posteriori error language.</td><td><a href="mod-fea-core.html">FEA core</a></td></tr>
+  <tr><td>Nonlinear FEA: NR, tangent stiffness, arc length</td><td><span class="badge C">C</span></td><td>Strong practical, weak formal</td><td>Your best leverage: you ran frictional contact + plasticity daily. Formalize it.</td><td><a href="mod-fea-advanced.html">Adv FEA</a></td></tr>
+  <tr><td>Plasticity: return mapping, consistent tangent</td><td><span class="badge C">C</span></td><td>UMAT author (thesis) + user</td><td>Genuine strength — sharpen to derivation level; this is a star topic for you.</td><td><a href="mod-fea-advanced.html">Adv FEA</a></td></tr>
+  <tr><td>Contact mechanics: penalty, Lagrange, augmented</td><td><span class="badge H">H</span></td><td>Practical (NAI valve interface)</td><td>Attach algorithm names to what you actually did in ANSYS.</td><td><a href="mod-fea-advanced.html">Adv FEA</a></td></tr>
+  <tr><td>Parametric curves: Bézier, B-spline, NURBS</td><td><span class="badge C">C</span></td><td><strong>Near zero</strong></td><td><strong>Biggest pure-knowledge gap.</strong> Non-negotiable for geometry-flavored roles. Two full weekends.</td><td><a href="mod-geometry.html">Geometry</a></td></tr>
+  <tr><td>Surfaces, intersection, projection, trimming</td><td><span class="badge H">H</span></td><td>Near zero (NX user only)</td><td>You use NX daily — convert user intuition into algorithmic understanding.</td><td><a href="mod-geometry.html">Geometry</a></td></tr>
+  <tr><td>Geometric predicates, robustness, tolerances</td><td><span class="badge H">H</span></td><td>Zero</td><td>Classic differentiator question territory ("why do CAD kernels need tolerances?").</td><td><a href="mod-geometry.html">Geometry</a></td></tr>
+  <tr><td>Spatial data structures: BVH, octree, KD-tree, half-edge</td><td><span class="badge H">H</span></td><td>Zero</td><td>Needed for any geometry/meshing role; also doubles as your CS data-structures practice.</td><td><a href="mod-geometry.html">Geometry</a></td></tr>
+  <tr><td>Mesh generation: Delaunay, advancing front, quality</td><td><span class="badge H">H</span></td><td>User-level (meshed everything, generated nothing)</td><td>High-leverage: your hex-dominant turbine meshing experience + algorithm theory is a great combo story.</td><td><a href="mod-meshing.html">Meshing</a></td></tr>
+  <tr><td>Mathematical modeling: PDE classification, scaling, model choice</td><td><span class="badge H">H</span></td><td>Good instincts (thesis), unstructured</td><td>Learn the framework so your instincts sound deliberate.</td><td><a href="mod-modeling.html">Modeling</a></td></tr>
+  <tr><td>Python: core language, NumPy/SciPy, clean code</td><td><span class="badge C">C</span></td><td><strong>Basic, AI-assisted</strong></td><td><strong>Most exposed gap.</strong> You must write unassisted code live. Daily practice for 12 weeks.</td><td><a href="mod-python.html">Python</a></td></tr>
+  <tr><td>Data structures & algorithms, complexity <span class="badge flag">ADDED</span></td><td><span class="badge H">H</span></td><td>Near zero</td><td>You didn't list this; methods/software roles screen it. Added module.</td><td><a href="mod-cs.html">CS basics</a></td></tr>
+  <tr><td>C++ awareness <span class="badge flag">ADDED</span></td><td><span class="badge M">M</span></td><td>Zero</td><td>Most CAE kernels are C++. You won't learn it in 12 weeks — learn enough vocabulary to discuss honestly.</td><td><a href="mod-cs.html">CS basics</a></td></tr>
+  <tr><td>Version control / Git <span class="badge flag">ADDED</span></td><td><span class="badge M">M</span></td><td>Minimal</td><td>One evening to learn; embarrassing to lack in a software-adjacent interview.</td><td><a href="mod-cs.html">CS basics</a></td></tr>
+  <tr><td>Software V&amp;V, testing, QA <span class="badge flag">ADDED</span></td><td><span class="badge M">M</span></td><td>Strong analysis-V&amp;V instincts, zero software-testing vocab</td><td>Scheduled last per your request (Wk 11). Maps beautifully onto your SAM/verification culture.</td><td><a href="mod-vv.html">V&amp;V</a></td></tr>
+  <tr><td>Fatigue (LCF/HCF), fracture, damage tolerance</td><td><span class="badge H">H</span></td><td><strong>Strong — your home turf</strong></td><td>Maintain, don't relearn. Thursday slots. Critical if a structures offer appears.</td><td><a href="mod-structures.html">Structures</a></td></tr>
+  <tr><td>Stress analysis fundamentals, plasticity practice</td><td><span class="badge H">H</span></td><td>Strong</td><td>Maintain via project pages.</td><td><a href="mod-structures.html">Structures</a></td></tr>
+  <tr><td>Optimization (gradient methods, adjoint awareness) <span class="badge flag">ADDED</span></td><td><span class="badge N">N</span></td><td>Zero</td><td>Comes up in advanced methods roles. Skim §9 of Numerical; never bluff adjoints.</td><td><a href="mod-numerical.html">Numerical</a></td></tr>
+  <tr><td>ML for engineering (your GBE project)</td><td><span class="badge M">M</span></td><td>One academic project</td><td>Be ready to defend it honestly at its real depth; don't oversell.</td><td><a href="proj-ml.html">ML project</a></td></tr>
+</table>
+
+<h2 id="blindspots"><span class="secno">§1.3</span><span class="sec-title">Your five likely blind spots, named</span></h2>
+<ol>
+  <li><strong>Live coding without AI.</strong> You've built a working habit of coding "with help of ChatGPT and Claude." Interviews remove that crutch. The fix is volume: 12 weeks × 3 weekday katas + weekend builds = roughly 50 unassisted sessions. Use AI only to <em>review</em> code you already wrote, never to write it.</li>
+  <li><strong>"Why," not "what," for solvers.</strong> You can run a nonlinear contact solve; can you explain why the Newton iteration diverges when contact status chatters, or why PCG beats sparse direct on a 10M-DOF model? Methods interviewers live one level below the GUI. Every module here pushes you to that level.</li>
+  <li><strong>Geometry vocabulary vacuum.</strong> You will reflexively answer geometry questions with NX-user language ("I'd use synchronous modeling…"). Wrong register. The geometry module trains you to answer with parameterizations, continuity classes, and algorithms.</li>
+  <li><strong>The "design engineer detour" narrative.</strong> Interviewers will ask why you moved from structures to design and what you want now. Without a prepared story, this reads as drift. The <a href="bank-behavioral.html">behavioral bank</a> builds the narrative: <em>breadth deliberately acquired (configuration control, requirements, manuals), now converging on computational methods where your M.Tech always pointed.</em></li>
+  <li><strong>Overselling the thesis.</strong> Phase-field + UMAT is your crown jewel, and it invites expert-level follow-ups (thermodynamic consistency, length-scale sensitivity, staggered vs monolithic). The <a href="proj-thesis.html">thesis page</a> prepares the honest depth-limit script so you shine instead of getting cornered.</li>
+</ol>
+
+<h2 id="order"><span class="secno">§1.4</span><span class="sec-title">What to study first (dependency order)</span></h2>
+<div class="diagram"><pre>
+ Linear algebra ──► Numerical techniques ──► Mathematical FEA core ──► Advanced FEA
+      │                    │                        │
+      ▼                    ▼                        ▼
+   Tensors/calculus     Python (daily, parallel) ──► coded FEM/geometry artifacts
+                                                     │
+ Parametric curves ──► Surfaces/intersections ──► Meshing ──► spatial structures
+ (Wk 8)                (Wk 9)                     (Wk 9–10)
+                                                     │
+ Modeling + CS basics (Wk 10) ──► Projects + V&V + Banks (Wk 11–12)
+</pre><div class="cap">FIG 1.1 — DEPENDENCY GRAPH. PYTHON RUNS PARALLEL TO EVERYTHING.</div></div>
+<p>Rationale: FEA math collapses without linear algebra; geometry is independent enough to start fresh in Phase 3 when your math is warm; V&amp;V and testing close the plan (your preference) because they're vocabulary-dense but conceptually light once everything else is in place.</p>
+
+<h2 id="honesty"><span class="secno">§1.5</span><span class="sec-title">Honesty calibration (memorize this stance)</span></h2>
+<div class="saydont">
+  <div class="say"><b>SAY</b>"I've used PCG and sparse direct solvers extensively in production analysis; over the last few months I've gone back and studied the algorithms underneath — I can walk through why CG needs SPD matrices and what preconditioning does."</div>
+  <div class="dont"><b>DON'T SAY</b>"Yes, I know iterative solvers" (and then fail the first follow-up). One detected bluff poisons every other answer you give.</div>
+</div>
+<p>Your profile's honest pitch: <strong>production-hardened nonlinear FEA practitioner with a computational-mechanics M.Tech, retooling deliberately into methods development — already writing his own FEM and geometry code in Python.</strong> Everything in this portal exists to make each clause of that sentence true and defensible.</p>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

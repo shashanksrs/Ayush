@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Math Foundations — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-01 · from MOD-01</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~12–15 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Mathematics foundations — deep dive</h1>
+    <p>This is the full treatment: every result the <a href="mod-math.html">MOD-01 overview</a> states in one line is derived, explained, worked through with examples, and connected to FEA here. Study only this — no textbook needed for interview depth. Each Part ends with practice problems whose solutions you can reveal. Work them with pen and paper before peeking.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>Read a Part, re-derive its key results on paper without looking, then do its practice problems closed-book. If you can teach the Part aloud in 5 minutes, move on. The collapsible "▸ Solution" blocks are for checking, not reading first. Budget two Parts per study session.</div>
+
+<div class="toc" id="toc"></div>
+
+<!-- ===================== PART 1 ===================== -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">Vector spaces, basis, rank &amp; the null space</span></h2>
+<p>Everything in FEA lives in vector spaces: the displacement field is a vector in a function space, the discrete solution is a vector in ℝⁿ, and the stiffness matrix is a linear operator between them. You need fluency in four ideas: span, linear independence, basis/dimension, and the four subspaces of a matrix.</p>
+
+<h3>1.1 What a vector space actually is</h3>
+<p>A real vector space is a set V with addition and scalar multiplication satisfying the usual axioms (closure, associativity, a zero vector, inverses, distributivity). The two examples you care about:</p>
+<ul>
+  <li><strong>ℝⁿ</strong> — column vectors of n numbers. The discrete displacement vector <strong>u</strong> lives here, with n = number of free degrees of freedom (DOFs).</li>
+  <li><strong>Function spaces</strong> — e.g. the space of admissible displacement fields u(x) that are continuous and have square-integrable derivatives (the Sobolev space H¹). The <em>exact</em> FEA solution lives here; the finite element method replaces this infinite-dimensional space with a finite-dimensional subspace spanned by shape functions. That single sentence is the conceptual core of FEM and we prove it in <a href="#p9">Part 9</a>.</li>
+</ul>
+
+<h3>1.2 Span, linear independence, basis, dimension</h3>
+<ul>
+  <li><strong>Span</strong> of vectors {v₁,…,v_k} = all linear combinations Σcᵢvᵢ. It is the smallest subspace containing them.</li>
+  <li><strong>Linear independence:</strong> Σcᵢvᵢ = 0 forces all cᵢ = 0. Equivalently, no vector is a combination of the others.</li>
+  <li><strong>Basis:</strong> a linearly independent set that spans V. Every vector has a <em>unique</em> coordinate representation in a basis.</li>
+  <li><strong>Dimension:</strong> the number of basis vectors (same for every basis).</li>
+</ul>
+<div class="keyres def">A basis is a minimal spanning set / a maximal independent set. In FEA, the shape functions form a basis for the discrete trial space; the nodal values are the coordinates of the solution in that basis.</div>
+
+<h3>1.3 Linear maps and matrices</h3>
+<p>A matrix A ∈ ℝ^{m×n} represents a linear map ℝⁿ → ℝᵐ. The stiffness matrix K maps the displacement vector to the nodal force vector: <strong>f = Ku</strong>. "Linear" means K(αu + βv) = αKu + βKv — superposition, which holds in <em>linear</em> elasticity and fails the moment you add contact or plasticity (see the nonlinear deep dive).</p>
+
+<h3>1.4 The four fundamental subspaces (the heart of Part 1)</h3>
+<p>For A ∈ ℝ^{m×n} with rank r:</p>
+<table>
+  <tr><th>Subspace</th><th>Definition</th><th>Lives in</th><th>Dimension</th></tr>
+  <tr><td>Column space C(A)</td><td>span of columns = all possible Au</td><td>ℝᵐ</td><td>r</td></tr>
+  <tr><td>Null space N(A)</td><td>all u with Au = 0</td><td>ℝⁿ</td><td>n − r</td></tr>
+  <tr><td>Row space C(Aᵀ)</td><td>span of rows</td><td>ℝⁿ</td><td>r</td></tr>
+  <tr><td>Left null space N(Aᵀ)</td><td>all y with Aᵀy = 0</td><td>ℝᵐ</td><td>m − r</td></tr>
+</table>
+<div class="keyres thm"><strong>Rank–nullity:</strong> rank(A) + dim N(A) = n. The number of independent solutions you can add to any particular solution equals the nullity.</div>
+
+<h3>1.5 The FEA payoff: rigid-body modes are the null space of K</h3>
+<p>Before applying boundary conditions, the global stiffness matrix K of a free-floating 3D structure is singular. Why? Because a rigid-body motion produces <em>zero strain</em>, hence zero strain energy, hence Ku = 0 for that u. In 3D there are exactly six independent rigid-body modes — three translations and three rotations — so:</p>
+<div class="keyres">dim N(K) = 6 (3D) or 3 (2D) for an unconstrained, properly connected mesh ⇒ rank(K) = n − 6. The system Ku = f has no unique solution until boundary conditions remove all six modes.</div>
+<div class="wex"><div class="wex-h">Worked example — counting rigid-body modes as a debugging tool</div>
+<p>You solve a model and the solver reports a "negative pivot" or "insufficient constraints." You suspect a part is unconnected. Diagnostic reasoning: compute (or have the solver report) the number of near-zero eigenvalues of K.</p>
+<ul>
+  <li>Exactly 6 near-zero eigenvalues (3D), and you intended the part to float (e.g. inertia relief): expected — the 6 rigid-body modes.</li>
+  <li><strong>7 or more</strong> near-zero eigenvalues: a <em>mechanism</em> exists — an internal degree of freedom with no stiffness. Causes: a disconnected body (its own 6 modes add to the global 6), a hinge of unconstrained elements, a missing connection between two parts, or a single node attached by only spherical-joint-like connectivity. The eigenvector of the extra zero eigenvalue <em>shows you which part moves freely</em> — animate it to locate the defect.</li>
+</ul>
+<p>This is the "why is my model flying away?" bug, explained through the null space. It comes up constantly and is a great answer to give.</p>
+</div>
+
+<h3>1.6 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>A 2D truss model gives a stiffness matrix with rank n−4 instead of the expected n−3. What does this tell you?</summary><div class="qa-body">A 2D structure has 3 rigid-body modes (2 translations + 1 rotation). Rank n−4 means there are 4 zero-energy modes — one more than the rigid-body count, i.e. an internal mechanism. In a truss this usually means an under-braced sub-structure: a node or sub-assembly that can move (or a panel that can shear) without straining any member — for example a square of four pin-jointed bars with no diagonal. The extra null-space vector identifies the floppy mechanism; add a member/constraint to remove it.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.2</span>Why is "Ku = f has a solution" equivalent to "f lies in the column space of K"?</summary><div class="qa-body">By definition Ku ranges over exactly the column space C(K) as u ranges over ℝⁿ. So f is achievable iff f ∈ C(K). Physically: a free structure (rank-deficient K) can only be in equilibrium under loads that are <em>self-equilibrated</em> — net force and net moment zero. Those self-equilibrated load vectors are precisely C(K); a load with net resultant lies outside it (it would accelerate the rigid body), so no static solution exists. This is the linear-algebra statement of "you must restrain rigid-body motion or balance the loads (inertia relief)."</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.3</span>Show that the shape functions of one element, restricted to that element, are a basis for the space of fields the element can represent.</summary><div class="qa-body">An element with nodal values u_e = (u₁,…,u_k) represents the field u(x) = Σ Nᵢ(x)uᵢ. The set {Nᵢ} spans every field the element can produce (vary the uᵢ freely). They are independent because the Kronecker-delta property Nᵢ(x_j)=δᵢⱼ means no Nᵢ is a combination of the others (evaluate any claimed combination at node i). Spanning + independent = basis; dimension = number of nodes (per field component). The "fields representable" are therefore a k-dimensional space, which is why completeness (can it represent constant + linear fields?) is a question about whether that space is rich enough — see <a href="#p9">Part 9</a> and the FEA-core deep dive.</div></details>
+
+<!-- ===================== PART 2 ===================== -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Matrices as operators &amp; solving linear systems</span></h2>
+<p>K is not a table of numbers; it is an operator that turns displacements into forces, and "solving" Ku = f is inverting that operator on a particular force. How you invert it — and how errors propagate — is the subject of the <a href="deep-numerical.html">numerical deep dive</a>; here we build the algebraic understanding that makes those methods make sense.</p>
+
+<h3>2.1 Existence and uniqueness</h3>
+<ul>
+  <li>Square A (n×n): Ku = f has a unique solution for every f <em>iff</em> A is invertible <em>iff</em> det A ≠ 0 <em>iff</em> N(A) = {0} <em>iff</em> rank = n <em>iff</em> all eigenvalues nonzero.</li>
+  <li>If N(A) ≠ {0}: either no solution (f ∉ C(A)) or infinitely many (any particular solution plus anything in N(A)). This is exactly the unconstrained-K situation from Part 1.</li>
+</ul>
+
+<h3>2.2 The LU view of elimination</h3>
+<p>Gaussian elimination factors A = LU (lower × upper triangular). Solving then costs two cheap triangular solves: Ly = f then Ux = y. Key facts to own:</p>
+<ul>
+  <li>Cost of the factorization is ~⅔n³ flops for a dense matrix; the triangular solves are only ~n² each. <strong>Consequence:</strong> with many load cases (many right-hand sides f), you factor <em>once</em> and back-substitute cheaply for each f. This is why a single mission with 30 load cases is far cheaper than 30× one case — a real interview point.</li>
+  <li>Pivoting (row swaps) is needed for numerical stability; for symmetric positive-definite K it is provably unnecessary — Cholesky (next) exploits that.</li>
+  <li>FE matrices are <em>sparse</em>; elimination creates "fill-in" (new nonzeros). Reordering rows/columns (minimum-degree, nested dissection) minimizes it. Covered fully in the numerical deep dive.</li>
+</ul>
+
+<h3>2.3 Cholesky factorization (the FE statics workhorse)</h3>
+<div class="keyres">If A is symmetric positive definite (SPD), then A = LLᵀ with L lower-triangular and positive diagonal — the <strong>Cholesky factorization</strong>. Half the cost of LU (~n³/3), no pivoting, and it <em>fails</em> (a negative number under a square root) exactly when A is not positive definite.</div>
+<p>That failure mode is a feature: attempting Cholesky is a positive-definiteness test. A solver that reports a "negative pivot" during factorization is telling you K is not SPD — which for a static structural model means insufficient constraints (rigid-body modes), a mechanism, or a material instability (negative tangent stiffness in nonlinear runs). We define and prove the SPD properties in <a href="#p4">Part 4</a>.</p>
+
+<h3>2.4 What "ill-conditioned" means operationally</h3>
+<p>Even when A is invertible, the solution can be garbage if A is nearly singular. The condition number κ(A) (formally defined in <a href="#p6">Part 6</a>) measures how much relative input error is amplified into relative output error:</p>
+<div class="formula">‖δu‖/‖u‖ ≲ κ(A) · ‖δf‖/‖f‖</div>
+<p>κ ≈ 10ᵏ means you can lose up to k significant digits. In FEA, κ grows with: stiffness contrast between parts (soft gasket next to stiff steel), thin/slender geometry, badly shaped elements, and — importantly — mesh refinement itself (κ scales like h⁻² for second-order elliptic problems, so a 10× finer mesh worsens conditioning ~100×). The practical symptoms are slow iterative-solver convergence and noisy stress fields.</p>
+
+<h3>2.5 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>You must solve Ku = fᵢ for 50 load cases with the same K. Compare the cost of (a) computing K⁻¹ then K⁻¹fᵢ, vs (b) one Cholesky factorization then 50 back-substitutions.</summary><div class="qa-body">(b) wins decisively. Cholesky costs ~n³/3 once; each pair of triangular solves is ~n². Total ≈ n³/3 + 50·2n² ≈ n³/3 for large n. Forming K⁻¹ explicitly costs ~n³ (more than Cholesky), destroys sparsity (the inverse of a sparse matrix is dense → huge memory), and each K⁻¹fᵢ is a dense matrix–vector product ~n². So (a) is both more expensive and far more memory-hungry. The rule "never form the inverse; factor once, solve many" is exactly this argument.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.2</span>A nonlinear solve suddenly reports a negative pivot at a load step that previously converged. Give two physical interpretations.</summary><div class="qa-body">A negative pivot means the tangent stiffness lost positive-definiteness — an eigenvalue crossed zero. Physically: (1) a structural instability — buckling/snap-through/limit point, where the structure can deform with no extra load (the tangent K develops a zero/negative eigenvalue). The remedy is arc-length continuation (covered in the nonlinear deep dive). (2) Material instability — softening (negative tangent modulus) from damage or strain-softening plasticity, or loss of contact creating a mechanism (a part that was being held by contact now floats). Both are real physics the linear algebra is faithfully reporting, not necessarily a "bug."</div></details>
+
+<!-- ===================== PART 3 ===================== -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Eigenvalues &amp; eigenvectors — full theory</span></h2>
+<p>Eigenproblems are everywhere in mechanics: natural frequencies, mode shapes, buckling loads, principal stresses, principal strains, and the conditioning of every matrix. This Part builds the theory, a computational method, and the mechanics interpretations.</p>
+
+<h3>3.1 Definition and characteristic equation</h3>
+<div class="keyres def">λ is an eigenvalue of A and v ≠ 0 its eigenvector if <strong>Av = λv</strong> — A only stretches v, doesn't rotate it. The eigenvalues are the roots of the characteristic polynomial det(A − λI) = 0.</div>
+<p>Geometrically: most vectors get rotated <em>and</em> stretched by A; eigenvectors are the special directions that are only scaled. The eigenvalue is the scale factor (negative = flipped, |λ|&lt;1 = shrunk).</p>
+
+<h3>3.2 The generalized eigenproblem of vibration</h3>
+<p>Free undamped vibration M ü + K u = 0 with u = φ e^{iωt} gives the <strong>generalized eigenproblem</strong>:</p>
+<div class="formula">K φ = ω² M φ &nbsp;&nbsp;⟺&nbsp;&nbsp; (K − ω²M) φ = 0</div>
+<ul>
+  <li>ωᵢ = natural circular frequencies (fᵢ = ωᵢ/2π in Hz); φᵢ = mode shapes.</li>
+  <li>Because K and M are symmetric (and M positive definite), the ωᵢ² are real and non-negative, and the mode shapes are <strong>M-orthogonal</strong>: φᵢᵀ M φⱼ = 0 for i ≠ j. This orthogonality is what makes modal superposition work (decoupling the equations of motion) — proved in Part 4.</li>
+  <li>Buckling is the same machinery with the geometric stiffness: (K + λ K_σ)φ = 0 gives critical load factors λ and buckling modes φ.</li>
+</ul>
+
+<h3>3.3 Computing eigenvalues: power iteration (understand one method deeply)</h3>
+<p>You won't hand-compute large eigenproblems, but knowing <em>one</em> algorithm shows you understand what solvers do.</p>
+<ol class="deriv">
+  <li>Start with a random vector x₀. Repeatedly multiply: x_{k+1} = A x_k / ‖A x_k‖.</li>
+  <li>Write x₀ in the eigenbasis: x₀ = Σ cᵢ vᵢ. Then Aᵏx₀ = Σ cᵢ λᵢᵏ vᵢ.</li>
+  <li>The largest-magnitude eigenvalue's term λ_max^k dominates as k grows, so x_k → v_max (the dominant eigenvector); the Rayleigh quotient x_kᵀA x_k / x_kᵀx_k → λ_max.</li>
+  <li>Convergence rate is |λ₂/λ_max|^k — fast when the top eigenvalue is well-separated, slow when clustered (the same "spectral gap" intuition that governs iterative solver speed).</li>
+</ol>
+<p>Real modal solvers use far more sophisticated methods — <strong>Lanczos</strong> (and Block Lanczos) build a small tridiagonal matrix whose eigenvalues approximate the extreme ones of the huge K–M pair; shift-and-invert targets a chosen frequency band; the <strong>Sturm sequence</strong> check counts how many eigenvalues lie below a shift (via the signs of the pivots of K − σM) to guarantee no modes were skipped. You should be able to name these and say what each is for.</p>
+
+<div class="wex"><div class="wex-h">Worked example — principal stresses as a 3×3 eigenproblem</div>
+<p>The stress tensor at a point is the symmetric matrix σ = [[σx, τxy, τxz],[τxy, σy, τyz],[τxz, τyz, σz]]. Its eigenvalues are the three <strong>principal stresses</strong> σ₁≥σ₂≥σ₃ and its eigenvectors are the principal directions (faces with zero shear).</p>
+<p>For a 2D state σx=100, σy=20, τxy=30 (MPa), the in-plane principals solve det(σ − λI)=0:</p>
+<div class="formula">λ = (σx+σy)/2 ± √[((σx−σy)/2)² + τxy²] = 60 ± √(40² + 30²) = 60 ± 50 ⇒ σ₁=110, σ₂=10 MPa</div>
+<p>That radical is exactly Mohr's circle: centre (σx+σy)/2 = 60, radius √(((σx−σy)/2)²+τxy²) = 50. So Mohr's circle <em>is</em> the 2×2 symmetric eigenproblem drawn geometrically. Maximum shear = radius = 50 MPa, on planes 45° from the principal directions. Knowing principal stresses are eigenvalues — and Mohr's circle is their geometry — is a clean, impressive connection to make.</p>
+</div>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Why are a structure's lowest natural frequencies the ones that matter most, and how does the eigenproblem reflect that?</summary><div class="qa-body">Low frequencies correspond to the most flexible (lowest strain-energy-to-displacement) modes, easiest to excite by real loads and usually carrying the most modal mass. The generalized eigenproblem Kφ=ω²Mφ orders modes by ω²; solvers extract the smallest eigenvalues first (shift-invert near zero) because that's where the dynamics live. "Mass participation" (Part of the FEA-advanced deep dive) quantifies how much of each mode you actually need — typically you retain modes until ~90% cumulative participation, which is almost always the lowest handful.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.2</span>A modal extraction returns two modes at almost identical frequencies. What should you check, and what's the risk?</summary><div class="qa-body">Nearly-equal (repeated) eigenvalues arise from symmetry — e.g. a cyclically-symmetric or axisymmetric structure has pairs of modes (sine/cosine of the same circumferential pattern) at the same frequency. Risks: (1) the solver may return arbitrary linear combinations of the degenerate pair (any combination is also an eigenvector), so individual mode shapes look "rotated" run-to-run — physically fine but confusing; (2) a Sturm check is essential here to ensure neither of the pair was missed; (3) in forced response, closely-spaced modes interact and damping/mistuning matters (relevant to bladed-disk HCF). Confirm via a Sturm sequence count and by recognizing the symmetry that produced the degeneracy.</div></details>
+
+<!-- ===================== PART 4 ===================== -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Symmetric matrices, the spectral theorem &amp; positive definiteness</span></h2>
+<p>K and M are symmetric, and K (after constraints) is positive definite. These two properties drive almost every numerical choice in structural FEA. This Part proves the results you'll be asked to state.</p>
+
+<h3>4.1 The spectral theorem</h3>
+<div class="keyres thm">Every real symmetric matrix A has <strong>real eigenvalues</strong> and a complete set of <strong>orthonormal eigenvectors</strong>. Equivalently A = QΛQᵀ with Q orthogonal (QᵀQ=I) and Λ diagonal (the eigenvalues).</div>
+<p><strong>Why eigenvalues are real (sketch):</strong> for Av=λv, take conjugate-transpose times v: v*Av = λ v*v. Also (v*Av)* = v*Aᵀv = v*Av (A real symmetric), so v*Av is real, and v*v &gt; 0, hence λ is real.</p>
+<p><strong>Why eigenvectors are orthogonal (sketch):</strong> for Av₁=λ₁v₁, Av₂=λ₂v₂ with λ₁≠λ₂, compute v₂ᵀAv₁ two ways: = λ₁ v₂ᵀv₁ and = (Av₂)ᵀv₁ = λ₂ v₂ᵀv₁. Subtract: (λ₁−λ₂)v₂ᵀv₁ = 0 ⇒ v₂ᵀv₁ = 0.</p>
+<p><strong>Mechanics payoff:</strong> this is why principal stress directions are mutually perpendicular, and (with M-weighting) why mode shapes are orthogonal — the property that decouples modal equations.</p>
+
+<h3>4.2 Quadratic forms and energy</h3>
+<p>The quadratic form Q(x) = xᵀAx generalizes "x²". For the stiffness matrix, ½uᵀKu is the <strong>strain energy</strong> stored by displacement u. Diagonalizing with the spectral theorem, xᵀAx = Σ λᵢ yᵢ² in eigen-coordinates y = Qᵀx — a sum of scaled squares. The sign of the form is therefore controlled entirely by the signs of the eigenvalues.</p>
+
+<h3>4.3 Positive definiteness — four equivalent definitions</h3>
+<div class="keyres def">A symmetric matrix A is <strong>positive definite (SPD)</strong> iff any (hence all) of: (1) xᵀAx &gt; 0 for all x ≠ 0; (2) all eigenvalues &gt; 0; (3) all leading principal minors &gt; 0 (Sylvester); (4) A = LLᵀ with positive-diagonal L (Cholesky succeeds). "Positive semidefinite" relaxes &gt; to ≥ (allows zero eigenvalues = null space).</div>
+<p><strong>Physical reading for K:</strong> xᵀKx = 2×(strain energy of displacement x). Positive definiteness says <em>every</em> nonzero displacement stores positive strain energy — the structure resists every possible deformation. That fails exactly for rigid-body modes (zero strain energy), which is why unconstrained K is only positive <em>semi</em>definite, and why adding enough boundary conditions to kill all rigid-body modes makes K positive definite and the problem uniquely solvable.</p>
+
+<h3>4.4 Why SPD is the property the whole solver stack relies on</h3>
+<table>
+  <tr><th>SPD enables…</th><th>Because…</th></tr>
+  <tr><td>Cholesky factorization (no pivoting)</td><td>positive pivots are guaranteed</td></tr>
+  <tr><td>Conjugate Gradient iterative solver</td><td>CG minimizes the A-norm of error — only a norm if A is SPD</td></tr>
+  <tr><td>Unique energy-minimizing solution</td><td>½uᵀKu − fᵀu is a strictly convex bowl with one minimum (Part 9)</td></tr>
+  <tr><td>Real positive frequencies</td><td>ω² = eigenvalues of an SPD-ish pencil are positive</td></tr>
+  <tr><td>A definiteness check "for free"</td><td>a failed Cholesky flags instability / missing constraints</td></tr>
+</table>
+
+<h3>4.5 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Prove that mode shapes are M-orthogonal, and explain why that decouples the equations of motion.</summary><div class="qa-body">From Kφᵢ=ωᵢ²Mφᵢ and Kφⱼ=ωⱼ²Mφⱼ: pre-multiply the first by φⱼᵀ and the second by φᵢᵀ: φⱼᵀKφᵢ=ωᵢ²φⱼᵀMφᵢ and φᵢᵀKφⱼ=ωⱼ²φᵢᵀMφⱼ. Since K,M symmetric the left sides are equal, so (ωᵢ²−ωⱼ²)φⱼᵀMφᵢ=0 ⇒ φⱼᵀMφᵢ=0 for distinct frequencies (and likewise φⱼᵀKφᵢ=0). Decoupling: expand the response u(t)=Σ qᵢ(t)φᵢ and substitute into Mü+Ku=f; pre-multiply by φⱼᵀ. M- and K-orthogonality zero out all cross terms, leaving independent SDOF equations m̄ⱼq̈ⱼ + k̄ⱼqⱼ = φⱼᵀf, one per mode. That's modal superposition — solve a few scalar oscillators instead of a giant coupled system.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.2</span>Without computing eigenvalues, how can you quickly check whether a small symmetric K is positive definite?</summary><div class="qa-body">Sylvester's criterion: compute the leading principal minors (determinants of the top-left 1×1, 2×2, …, n×n blocks); all must be strictly positive. Equivalently, attempt a Cholesky factorization — if every diagonal entry under the square root stays positive, it's SPD; the first non-positive one proves it isn't (and tells you at which DOF definiteness was lost). For hand-size matrices Sylvester is fastest; for code, "try Cholesky, catch the failure" is the standard idiom.</div></details>
+
+<!-- ===================== PART 5 ===================== -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">The SVD — the most useful factorization</span></h2>
+<p>The singular value decomposition generalizes eigen-decomposition to <em>any</em> matrix and underlies the condition number, least squares, and model-order reduction (POD) — a topic that ties your structures background to data-driven computational engineering.</p>
+
+<h3>5.1 Statement and geometry</h3>
+<div class="keyres thm">Any A ∈ ℝ^{m×n} factors as <strong>A = UΣVᵀ</strong>: U (m×m) and V (n×n) orthogonal, Σ (m×n) diagonal with singular values σ₁≥σ₂≥…≥0. Geometrically, A maps the unit sphere to an ellipsoid: V picks input axes, Σ stretches them by σᵢ, U orients the output axes.</div>
+<p>Relationships: the σᵢ² are the eigenvalues of AᵀA (and AAᵀ); the columns of V are the eigenvectors of AᵀA, columns of U the eigenvectors of AAᵀ. The number of nonzero σᵢ is the rank.</p>
+
+<h3>5.2 Condition number from the SVD</h3>
+<div class="formula">κ₂(A) = σ_max / σ_min</div>
+<p>A tiny σ_min means A nearly squashes some direction to zero — almost singular — and inverting it amplifies error by σ_max/σ_min. This is the precise, basis-independent definition of conditioning used in Part 6.</p>
+
+<h3>5.3 Least squares and the pseudoinverse</h3>
+<p>For an over-determined system Ax ≈ b (more equations than unknowns — e.g. fitting a curve to fatigue data), the least-squares solution minimizes ‖Ax − b‖². The clean solution is the pseudoinverse A⁺ = VΣ⁺Uᵀ (invert the nonzero singular values). In practice you solve via QR or directly with <code>numpy.linalg.lstsq</code>, <em>never</em> by forming the normal equations AᵀAx = Aᵀb — because κ(AᵀA) = κ(A)², squaring the conditioning and destroying accuracy.</p>
+
+<h3>5.4 Low-rank approximation &amp; POD (the bridge to data-driven methods)</h3>
+<div class="keyres thm"><strong>Eckart–Young:</strong> the best rank-k approximation of A (in the 2- and Frobenius norms) is obtained by keeping the k largest singular values and zeroing the rest. The error equals σ_{k+1}.</div>
+<p>This single theorem powers <strong>Proper Orthogonal Decomposition (POD)</strong> / Principal Component Analysis: arrange simulation snapshots (each a column) into a matrix, take the SVD, and the leading U-columns are an optimal low-dimensional basis capturing the dominant physics. Project the governing equations onto that basis and you get a <em>reduced-order model</em> that runs orders of magnitude faster.</p>
+<p>Connect this to your world: modal truncation in vibration is POD with a physics-given basis; your fatigue/scaling work and any surrogate modeling are the data-driven cousins. Saying "POD is just an SVD of snapshot data, and modal analysis is its physics-based special case" signals real breadth.</p>
+
+<h3>5.5 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Why solve least squares with QR/SVD instead of the normal equations AᵀAx=Aᵀb?</summary><div class="qa-body">Conditioning. κ(AᵀA)=κ(A)², so if A has κ=10⁴ (common for polynomial fits), AᵀA has κ=10⁸ — you lose roughly 8 digits instead of 4, and AᵀA may even appear singular in floating point when A is merely ill-conditioned. QR factorization (or SVD) solves the same least-squares problem operating at κ(A), preserving accuracy. The practical rule: call <code>lstsq</code> (which uses SVD) or build via QR; reach for normal equations only when A is well-conditioned and you need speed.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.2</span>You have 500 snapshots of a transient FE field, each with 2 million DOFs. How would you build a 20-mode reduced model, and what does the 21st singular value tell you?</summary><div class="qa-body">Form the 2M×500 snapshot matrix S; compute its (thin) SVD S=UΣVᵀ — practically via the method of snapshots (eigen-decompose the small 500×500 SᵀS, then recover U), avoiding the giant left factor. The first 20 columns of U are the POD basis; project K, M, and loads onto them to get a 20×20 reduced system. The 21st singular value σ₂₁ (relative to σ₁, or the captured "energy" Σᵢ≤₂₀σᵢ²/Σσᵢ²) quantifies the error/energy left out — if σ₂₁ is already tiny, 20 modes capture the physics; if not, you need more. This is exactly the truncation-convergence check, and it's the same logic as cumulative mass participation in modal analysis.</div></details>
+
+<!-- ===================== PART 6 ===================== -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Norms, conditioning &amp; error analysis</span></h2>
+<p>To talk precisely about accuracy you need norms (sizes of vectors/matrices), the condition number (error amplification), and the distinction between residual and error.</p>
+
+<h3>6.1 Vector and matrix norms</h3>
+<ul>
+  <li>Vector norms: ‖x‖₂ = √Σxᵢ² (Euclidean, energy-like), ‖x‖₁ = Σ|xᵢ|, ‖x‖_∞ = max|xᵢ|.</li>
+  <li>Induced matrix norm ‖A‖ = max_{‖x‖=1} ‖Ax‖ — the largest stretch A applies. For the 2-norm, ‖A‖₂ = σ_max.</li>
+  <li>Energy norm ‖x‖_K = √(xᵀKx): the natural norm for SPD K, equal to √(2×strain energy). FE convergence theory is cleanest in this norm (the FEA-core deep dive uses it).</li>
+</ul>
+
+<h3>6.2 Condition number, precisely</h3>
+<div class="keyres def">κ(A) = ‖A‖·‖A⁻¹‖. In the 2-norm, κ₂(A) = σ_max/σ_min. For SPD A, κ₂ = λ_max/λ_min.</div>
+<p>Perturbation bound (derive once, remember forever): from Ax=b and A(x+δx)=b+δb, subtract to get Aδx=δb, so δx=A⁻¹δb and ‖δx‖≤‖A⁻¹‖‖δb‖. Combined with ‖b‖≤‖A‖‖x‖:</p>
+<div class="formula">‖δx‖/‖x‖ ≤ κ(A) · ‖δb‖/‖b‖</div>
+<p>So κ is the worst-case amplification of relative data error into relative solution error. κ ≈ 10ᵏ ⇒ ~k digits lost.</p>
+
+<h3>6.3 Residual vs error — the trap</h3>
+<div class="warn"><b>CRITICAL DISTINCTION</b>A small residual r = b − Ax̂ does <em>not</em> guarantee a small error e = x − x̂. They are related by ‖e‖/‖x‖ ≤ κ(A)·‖r‖/‖b‖. With κ=10¹⁰, a residual of 10⁻¹⁶ permits a solution error of 10⁻⁶. Iterative solvers report residuals; do not confuse "converged residual" with "accurate answer," especially on ill-conditioned models.</div>
+
+<h3>6.4 Floating point in one paragraph (full version in the numerical deep dive)</h3>
+<p>Doubles store ~16 significant decimal digits; the gap between 1.0 and the next representable number is machine epsilon ε ≈ 2.2×10⁻¹⁶. Two consequences: never test floats for exact equality (use tolerances), and beware <em>catastrophic cancellation</em> — subtracting two nearly equal large numbers annihilates significant digits (the leading digits cancel, leaving amplified round-off). Conditioning (κ) and cancellation are the two ways accuracy dies; both are amplification of small errors.</p>
+
+<h3>6.5 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Refining a mesh from 10k to 10M elements, your iterative solver suddenly needs far more iterations and the stress field looks noisy. Explain using conditioning.</summary><div class="qa-body">For second-order elliptic problems κ(K) ~ h⁻², so a ~10× reduction in element size raises κ by ~100×. Two effects: (1) Conjugate Gradient convergence rate depends on √κ, so iterations needed scale ~h⁻¹ — many more iterations (preconditioning is the cure: Jacobi, incomplete Cholesky, or AMG cluster the spectrum). (2) Higher κ amplifies round-off and any load/geometry noise into the solution (‖δx‖/‖x‖≤κ·…), producing speckled stresses. Mitigations: a stronger preconditioner, double precision (already standard), scaling DOFs to O(1), and checking element quality (bad elements spike κ locally). Refinement reduces <em>discretization</em> error but worsens <em>conditioning</em> — there's a sweet spot.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.2</span>Your nonlinear residual is 1e-9 but a hand-check shows the reaction forces don't balance the applied load to better than 1%. What's going on?</summary><div class="qa-body">A small <em>residual norm</em> isn't a global equilibrium guarantee when conditioning is poor or when the residual is measured in a scaled/normalized way that hides imbalance in stiff DOFs. Also check: (1) is the 1e-9 a <em>relative</em> residual against a large reference, so the absolute imbalance is larger? (2) reaction-force imbalance often signals unconverged contact (status still changing), constraint/MPC inconsistency, or follower-load effects not in the residual definition; (3) ill-conditioning (κ large) means residual≪error. Action: examine absolute force balance directly (ΣF), tighten convergence on force AND displacement, inspect contact status, and verify the residual norm's definition. The lesson from §6.3: trust an independent equilibrium check over a single residual number.</div></details>
+
+<!-- ===================== PART 7 ===================== -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Vector calculus &amp; the integration-by-parts bridge to FEA</span></h2>
+<p>The weak form of FEA is born from one operation — integration by parts in multiple dimensions, i.e. the divergence theorem. This Part builds it so the FEA-core derivation feels inevitable.</p>
+
+<h3>7.1 The operators</h3>
+<ul>
+  <li><strong>Gradient</strong> ∇f: vector of partial derivatives, points uphill, magnitude = steepest slope.</li>
+  <li><strong>Divergence</strong> ∇·F: net outflow per unit volume of a vector field (sources/sinks).</li>
+  <li><strong>Curl</strong> ∇×F: local rotation; irrotational fields (curl 0) are gradients of potentials.</li>
+  <li>In solid mechanics the key statement is equilibrium: ∇·σ + b = 0, "the divergence of stress balances body force."</li>
+</ul>
+
+<h3>7.2 The divergence theorem</h3>
+<div class="keyres thm">∫_Ω (∇·F) dΩ = ∮_{∂Ω} F·n dΓ — the volume integral of a divergence equals the flux of F through the boundary (n = outward unit normal).</div>
+<p>This is the multidimensional fundamental theorem of calculus: "what accumulates inside = what passes through the surface."</p>
+
+<h3>7.3 Integration by parts in 1D and its generalization</h3>
+<p>1D: ∫ u′v dx = [uv] − ∫ u v′ dx — moves the derivative from u onto v, producing a boundary term. The multidimensional analogue (a Green identity) for the term you meet in elasticity/heat:</p>
+<div class="formula">∫_Ω v (∇·σ) dΩ = ∮_{∂Ω} v (σ·n) dΓ − ∫_Ω ∇v : σ dΩ</div>
+<p>Read it: integrating the equilibrium term against a test function v and "integrating by parts" trades a derivative on σ for a derivative on v, and <em>creates a boundary term</em> ∮ v(σ·n) dΓ = ∮ v·t̄ dΓ — the applied tractions. This is the entire origin of the weak form and of why traction (Neumann) BCs are "natural" (they appear automatically in that boundary term) while displacement (Dirichlet) BCs are "essential" (they must be built into the function space). We complete this in Part 9 and in the FEA-core deep dive.</p>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Starting from 1D equilibrium −(EA u′)′ = q(x), derive the weak form and identify the boundary term.</summary><div class="qa-body">Multiply by a test function v (with v=0 where displacement is prescribed) and integrate over [0,L]: −∫₀ᴸ (EA u′)′ v dx = ∫₀ᴸ q v dx. Integrate the left side by parts: −[EA u′ v]₀ᴸ + ∫₀ᴸ EA u′ v′ dx = ∫₀ᴸ q v dx. The boundary term [EA u′ v] = [N v] involves the axial force N=EA u′ (the natural/traction quantity). Where displacement is prescribed v=0 kills it; where force is prescribed, N is known and enters as data. Final weak form: ∫₀ᴸ EA u′ v′ dx = ∫₀ᴸ q v dx + [N v] over force boundaries. Notice the symmetric bilinear form ∫EA u′v′ — its discretization is the (symmetric) stiffness matrix.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.2</span>Explain, using the boundary term, why a "do nothing" (no applied load, no support) edge in an FE model is automatically a traction-free surface.</summary><div class="qa-body">In the weak form the boundary contributes ∮ v·(σ·n) dΓ. If you impose no displacement constraint there (v free) and apply no load (the data t̄=0), the term simply vanishes — which is exactly the statement σ·n = 0, a traction-free surface, satisfied weakly. So an unloaded, unconstrained boundary is the natural default: you get a free surface "for free." This is why you only ever specify the boundaries that are loaded or supported; everything else is automatically traction-free. It also explains the term "natural boundary condition."</div></details>
+
+<!-- ===================== PART 8 ===================== -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Tensors, invariants &amp; the von Mises derivation</span></h2>
+<p>Stress and strain are tensors; failure criteria are functions of their invariants. This Part makes "tensor" precise and derives von Mises stress from scratch.</p>
+
+<h3>8.1 What a tensor is (operationally)</h3>
+<div class="keyres def">A second-order tensor is a linear map between vectors whose components transform under a rotation Q as σ′ = Q σ Qᵀ. The point of the transformation rule: physical laws written in tensors hold in <em>every</em> coordinate frame, and certain scalar combinations (invariants) are frame-independent.</div>
+<p>Stress σ maps a surface normal n to the traction vector t = σ·n (Cauchy's relation) — that's its physical meaning as an operator. Strain ε is the symmetric gradient of displacement. The elasticity tensor C (fourth order) maps strain to stress: σ = C:ε.</p>
+
+<h3>8.2 Invariants</h3>
+<p>The eigenvalues of σ (principal stresses) are frame-independent, so any symmetric function of them is an invariant. The standard set:</p>
+<ul>
+  <li>I₁ = tr σ = σ₁+σ₂+σ₃ (related to hydrostatic/volumetric stress).</li>
+  <li>J₂ = ½ s:s where s = σ − (I₁/3)I is the <strong>deviatoric</strong> stress (shape-changing part). J₂ measures distortional intensity.</li>
+  <li>J₃ = det s (sets the "Lode angle," matters for some advanced criteria).</li>
+</ul>
+<p>The split σ = (I₁/3)I + s separates <em>volume change</em> (hydrostatic) from <em>shape change</em> (deviatoric). Metal yielding is driven by shape change, not pressure — which gives von Mises.</p>
+
+<h3>8.3 Deriving von Mises stress</h3>
+<ol class="deriv">
+  <li>Hypothesis (von Mises / distortion-energy): yielding begins when the distortional (deviatoric) strain energy reaches a critical value, independent of hydrostatic pressure.</li>
+  <li>Deviatoric stress s = σ − (1/3)(tr σ)I. Distortion energy density U_d = (1/4G) J₂ where J₂ = ½(s:s).</li>
+  <li>Define the equivalent (von Mises) stress σ_vm so that uniaxial tension at yield σ_Y gives the same J₂. For uniaxial σ₁=σ, others 0: s = diag(2σ/3, −σ/3, −σ/3), J₂ = ½(4σ²/9 + σ²/9 + σ²/9) = σ²/3.</li>
+  <li>Define σ_vm = √(3J₂) so that σ_vm = σ in uniaxial tension. Expand 3J₂ in principal stresses: σ_vm = √[½((σ₁−σ₂)² + (σ₂−σ₃)² + (σ₃−σ₁)²)].</li>
+  <li>In general components: σ_vm = √[½((σx−σy)²+(σy−σz)²+(σz−σx)²) + 3(τxy²+τyz²+τzx²)].</li>
+</ol>
+<div class="keyres">σ_vm = √(3J₂); yield when σ_vm = σ_Y. Because σ_vm depends only on the deviator, adding hydrostatic pressure does not cause yielding — matching the experimental fact that metals don't yield under pure pressure.</div>
+<p>Tresca (maximum shear) is the alternative: yield when (σ_max−σ_min)/2 = σ_Y/2. The two differ most in pure shear (von Mises permits ~15% more shear stress before yield). For ductile metals von Mises matches data better and is smooth (no corners), which also makes it numerically friendlier in plasticity return-mapping (nonlinear deep dive).</p>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>Show that adding a hydrostatic pressure p (σ → σ + pI) leaves von Mises stress unchanged.</summary><div class="qa-body">Von Mises depends only on the deviator s = σ − (1/3)(tr σ)I. Adding pI: new stress σ+pI has trace tr σ + 3p, so its deviator is (σ+pI) − (1/3)(tr σ + 3p)I = σ + pI − (1/3 tr σ)I − pI = σ − (1/3 tr σ)I = s, unchanged. Hence J₂ and σ_vm are unchanged. Physical meaning: von Mises is pressure-insensitive, so deep-ocean or high-confinement hydrostatic loading alone never yields a metal — consistent with experiment and the reason von Mises is the standard metal-yield criterion.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.2</span>Why are failure criteria written in terms of invariants rather than raw stress components?</summary><div class="qa-body">Because failure is a physical event that cannot depend on the arbitrary coordinate system the analyst chose. Invariants (I₁, J₂, J₃ / principal stresses) are frame-independent scalars, so a criterion built from them gives the same prediction regardless of orientation — exactly what physics requires. Raw components σx, τxy, … change under rotation; a criterion using them directly would be coordinate-dependent and meaningless. This is the practical payoff of the tensor transformation rule from §8.1: it tells you precisely which combinations are physically admissible to build laws from.</div></details>
+
+<!-- ===================== PART 9 ===================== -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Calculus of variations — the variational basis of FEM</span></h2>
+<p>FEM's displacement method is, at heart, minimizing an energy functional over a finite-dimensional subspace. This Part builds functionals, the Euler–Lagrange equation, and the Ritz method that <em>is</em> FEM.</p>
+
+<h3>9.1 Functionals and the first variation</h3>
+<div class="keyres def">A <strong>functional</strong> maps a function to a number, e.g. total potential energy Π[u] = ∫ (strain energy density) dΩ − ∫ (load·u) dΩ. The <strong>first variation</strong> δΠ is the directional derivative of Π in the "direction" of an admissible variation δu; a minimizer satisfies δΠ = 0 for all admissible δu.</p></div>
+
+<h3>9.2 From energy minimization to equilibrium (Euler–Lagrange)</h3>
+<p>For 1D elasticity, Π[u] = ∫₀ᴸ [½ EA (u′)² − q u] dx (minus boundary load terms). Take the variation u → u + εη (η = admissible, η=0 at displacement BCs), differentiate w.r.t. ε at 0:</p>
+<ol class="deriv">
+  <li>δΠ = ∫₀ᴸ [EA u′ η′ − q η] dx (+ boundary load terms).</li>
+  <li>Integrate the first term by parts: ∫ EA u′ η′ dx = [EA u′ η] − ∫ (EA u′)′ η dx.</li>
+  <li>δΠ = −∫₀ᴸ [(EA u′)′ + q] η dx + boundary terms. Setting δΠ = 0 for <em>all</em> η forces the bracket to vanish: −(EA u′)′ = q — the equilibrium ODE (strong form), plus natural BCs from the boundary terms.</li>
+</ol>
+<div class="keyres">Minimizing potential energy ⟺ satisfying equilibrium. The strong form (the PDE) is the Euler–Lagrange equation of the energy functional. The weak form is the "δΠ = 0" statement <em>before</em> integrating by parts back to the strong form.</div>
+
+<h3>9.3 The Ritz method = FEM</h3>
+<p>Rather than minimize Π over the infinite-dimensional space of all admissible u, restrict to a finite-dimensional subspace spanned by chosen basis functions: u_h = Σ cⱼ φⱼ. Substituting into Π[u_h] makes it an ordinary function of the coefficients c; minimizing (∂Π/∂cᵢ = 0) yields a linear system:</p>
+<div class="formula">K c = f, with Kᵢⱼ = ∫ EA φᵢ′ φⱼ′ dx, fᵢ = ∫ q φᵢ dx (+ boundary loads)</div>
+<p><strong>This is FEM.</strong> The finite element method is the Ritz method with the basis functions chosen to be local, piecewise-polynomial shape functions (nonzero over a few elements). The stiffness matrix is exactly the second derivative of the energy in coefficient space — which is why K is symmetric (mixed partials commute) and positive definite (the energy is a convex bowl after constraints). Every property of K traces back to this variational structure.</p>
+
+<h3>9.4 Why this guarantees good behavior</h3>
+<ul>
+  <li>Symmetry of K ⟸ Kᵢⱼ = ∂²Π/∂cᵢ∂cⱼ is symmetric.</li>
+  <li>Positive definiteness ⟸ Π is strictly convex once rigid-body modes are constrained.</li>
+  <li><strong>Best-approximation property:</strong> the Ritz solution is the closest element of the subspace to the true solution <em>in the energy norm</em> (Céa's lemma — proved in the FEA-core deep dive). Refining the mesh enlarges the subspace, so the approximation can only improve — the foundation of convergence.</li>
+</ul>
+
+<h3>9.5 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>Explain why the FE solution is "stiffer" than reality (underestimates displacement in energy terms).</summary><div class="qa-body">FEM minimizes potential energy over a <em>subspace</em> of all admissible displacement fields. The true minimizer lives in the full space and achieves the lowest possible energy; restricting to a subspace can only give energy ≥ the true minimum. Lower strain energy capacity for a given load means the discrete structure stores less deformation — it appears stiffer, so displacements (in the energy norm) are under-predicted. Refining the mesh enlarges the subspace, lowering the achievable energy monotonically toward the true value — hence monotone convergence from the "stiff" side for conforming elements. (Caveat: this is an energy-norm statement; individual pointwise quantities can over- or under-shoot.)</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.2</span>A colleague says "FEM solves the PDE." Sharpen that statement.</summary><div class="qa-body">More precisely: FEM finds the function in a chosen finite-dimensional subspace that makes the weak form (δΠ=0, i.e. virtual work) hold for all test functions in that subspace — equivalently, it minimizes the potential energy over the subspace. It does <em>not</em> solve the strong-form PDE pointwise; it satisfies the PDE in an averaged/weak sense and converges to the exact solution as the subspace grows. This distinction matters: it's why FE stresses (derivatives of the approximate field) are less accurate than displacements, why the weak form tolerates lower-regularity solutions than the strong form requires, and why "natural" BCs are satisfied only approximately while "essential" ones are imposed exactly.</div></details>
+
+<!-- ===================== PART 10 ===================== -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">PDE classification &amp; synthesis problem set</span></h2>
+<p>The mathematical character of a PDE dictates the numerical strategy. This closing Part classifies the equations you'll meet and then ties the whole module together with synthesis problems.</p>
+
+<h3>10.1 The three classes</h3>
+<table>
+  <tr><th>Class</th><th>Prototype</th><th>Character</th><th>Mechanics example</th><th>Solver implication</th></tr>
+  <tr><td>Elliptic</td><td>∇²u = f (Laplace/Poisson)</td><td>Smooth, boundary-value, instantaneous global coupling</td><td>Static elasticity, steady heat</td><td>One global coupled solve; BVP; smooth solutions</td></tr>
+  <tr><td>Parabolic</td><td>∂u/∂t = ∇²u (diffusion)</td><td>Smoothing in time, marches forward</td><td>Transient heat, consolidation, diffusion</td><td>Time-marching; implicit schemes stable, smoothing</td></tr>
+  <tr><td>Hyperbolic</td><td>∂²u/∂t² = c²∇²u (wave)</td><td>Finite propagation speed, preserves discontinuities</td><td>Elastodynamics, impact, acoustics</td><td>CFL-limited explicit, or implicit; shock-capturing ideas</td></tr>
+</table>
+<p>The classification comes from the discriminant of the second-order terms (like b²−4ac for conics). Why you care: it tells you whether to expect smooth solutions (elliptic), whether information marches with a stable-timestep limit (hyperbolic ⇒ CFL), and whether the problem is a boundary-value or initial-value problem — each implying a different solver and different element/integration choices (developed in the numerical and FEA deep dives).</p>
+
+<h3>10.2 Synthesis — how the module fits together</h3>
+<div class="diagram"><pre>
+ VECTOR SPACES ─► the solution lives in a function space (Part 1,9)
+       │
+ MATRICES/OPERATORS ─► K maps displacement→force; solve = invert (Part 2)
+       │
+ EIGEN / SPECTRAL ─► frequencies, modes, principal stresses (Part 3,4)
+       │
+ SVD ─► conditioning, least squares, model reduction (Part 5)
+       │
+ NORMS/CONDITIONING ─► how accurate is the answer (Part 6)
+       │
+ VECTOR CALCULUS ─► integration by parts → weak form (Part 7)
+       │
+ TENSORS/INVARIANTS ─► stress, von Mises, frame-independence (Part 8)
+       │
+ VARIATIONS/RITZ ─► energy minimization IS FEM (Part 9)
+       │
+ PDE CLASS ─► which solver/strategy the physics demands (Part 10)
+</pre><div class="cap">FIG DD01 — THE MATH MODULE AS ONE CHAIN ENDING IN FEM.</div></div>
+
+<h3>10.3 Synthesis problem set</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Trace a single concept — symmetry of K — back through as many Parts as you can.</summary><div class="qa-body">K is symmetric because (Part 9) it is the Hessian ∂²Π/∂cᵢ∂cⱼ of a scalar energy, and mixed partials commute; equivalently (Part 7) the bilinear form ∫EA φᵢ′φⱼ′ is symmetric in i,j. Symmetry (Part 4) guarantees real eigenvalues and orthogonal eigenvectors, which give real natural frequencies and orthogonal mode shapes (Part 3) and orthogonal principal-stress directions (Part 8). Symmetry + positive-definiteness (Part 4) enables Cholesky and Conjugate Gradient (Part 2), and is exactly what's lost when physics becomes non-self-adjoint — friction or follower loads (a forward link to the nonlinear deep dive). One property, threaded through the whole module.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>You're told a static FE model "won't solve." List, in order, the math-grounded causes and how each manifests.</summary><div class="qa-body">(1) Rigid-body modes not constrained (Part 1,4): K positive semidefinite, null space dimension 6 (3D); solver reports singular/negative pivot; fix by adding supports/inertia relief. (2) Mechanism / disconnected part (Part 1): more than 6 zero eigenvalues; animate the extra null-space eigenvector to find the floppy region. (3) Material/geometric instability in nonlinear runs (Part 2,4): tangent K loses definiteness at a limit point; use arc-length. (4) Severe ill-conditioning (Part 6): solves but with garbage/noisy results; κ huge from stiffness contrast, bad elements, or over-refinement; precondition, scale DOFs, fix mesh. (5) Inconsistent constraints/MPCs (Part 2): over-determined system, no solution in the column space. Diagnosing in this order — definiteness, null-space dimension, conditioning — is exactly applying Parts 1–6.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S3</span>Explain to a non-specialist why "more elements" both helps and eventually hurts.</summary><div class="qa-body">Helps (Part 9): more elements enlarge the subspace over which energy is minimized, so the best-approximation error in the energy norm decreases — the discrete solution converges to reality (a priori rates in the FEA-core deep dive). Hurts (Part 6): refinement raises the condition number (~h⁻²), so the linear solve loses accuracy to round-off and iterative solvers slow down; eventually the conditioning-driven error growth offsets discretization-error reduction, and cost (DOFs, solve time, memory) explodes. The engineering sweet spot refines where error indicators say it matters (adaptive meshing) rather than uniformly — getting Part 9's benefit while limiting Part 6's penalty.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-01</b>If you can re-derive von Mises, the 1D weak form, and the rigid-body-mode argument on a blank page, and explain why K is symmetric positive definite from the energy, you have interview-grade command of the math. Next foundational study edition: <a href="deep-fea-core.html">FEA Core deep dive (DD-03)</a>, which picks up exactly where Part 9 ends. Quick-reference summary lives at <a href="mod-math.html">MOD-01</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

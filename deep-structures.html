@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Structures Track — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-10 · from MOD-10</b></div>
+    <div class="tb-cell">PRIORITY<b>High — your home turf</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~12–14 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Structures track — deep dive</h1>
+    <p>Failure theories, fatigue (stress-life and strain-life), fracture mechanics, crack growth, turbomachinery HCF/LCF, bolted joints, and notch effects — the structural-mechanics backbone of your split-case, NDS, FRANC3D, and design-rotation work. This is your strongest existing area; the goal here is to sharpen it to crisp, derivation-backed answers. Quick-reference summary: <a href="mod-structures.html">MOD-10</a>.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>This is your turf — read for precision and gaps, not from scratch. Make sure you can state mean-stress corrections (Part 2), the strain-life/Neuber link (Part 3), Miner's hidden assumptions (Part 4), the J=K²/E′ relation (Part 5), and Paris-law integration (Part 6) cleanly. Parts 7–8 (turbomachinery HCF, bolted joints) connect directly to your projects.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">Stress, strain &amp; failure theories</span></h2>
+<p>The starting point: predicting yield/failure under multiaxial stress, and knowing which criterion fits which material and loading.</p>
+
+<h3>1.1 The criteria</h3>
+<table>
+  <tr><th>Criterion</th><th>Failure when</th><th>Use for</th></tr>
+  <tr><td>Von Mises (distortion energy)</td><td>σ_vm = √(3J₂) = σ_y</td><td>ductile metals, monotonic — the default</td></tr>
+  <tr><td>Tresca (max shear)</td><td>(σ₁−σ₃)/2 = σ_y/2</td><td>ductile, conservative, simpler (codes)</td></tr>
+  <tr><td>Max principal stress</td><td>σ₁ = σ_ult</td><td>brittle materials (cast iron, ceramics)</td></tr>
+  <tr><td>Mohr–Coulomb / Drucker–Prager</td><td>pressure-dependent</td><td>soils, concrete, polymers</td></tr>
+</table>
+
+<h3>1.2 Von Mises — the metal default (recap)</h3>
+<p>Derived in the math deep dive (Part 8): σ_vm = √(3J₂), depends only on the deviatoric (shape-changing) stress, so it's pressure-insensitive — matching that metals don't yield under hydrostatic pressure. Smooth (no corners), which also makes it numerically friendly in plasticity return-mapping (FEA-advanced deep dive).</p>
+
+<h3>1.3 When von Mises is wrong</h3>
+<div class="warn"><b>DON'T DEFAULT BLINDLY</b>Von Mises is a <em>yield</em> criterion for ductile, isotropic, pressure-insensitive metals under monotonic load. It's wrong for: brittle materials (use max principal/Mohr–Coulomb), pressure-sensitive materials (Drucker–Prager), anisotropic materials (Hill), <em>fatigue</em> (it's not a fatigue criterion — need stress-life/strain-life/critical-plane), and <em>fracture</em> (use LEFM, not a stress criterion). Naming the domain of validity is the senior answer.</div>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>When is von Mises the wrong failure criterion, and what replaces it?</summary><div class="qa-body">Von Mises is valid for <em>ductile, isotropic, pressure-insensitive metals under monotonic loading at yield</em>. It's wrong (and what replaces it): (1) <strong>brittle materials</strong> (cast iron, ceramics, glass) fail by maximum tensile stress, not distortion → maximum principal stress or Mohr–Coulomb; (2) <strong>pressure-sensitive materials</strong> (soils, concrete, many polymers) → Drucker–Prager/Mohr–Coulomb that include hydrostatic stress; (3) <strong>anisotropic materials</strong> (composites, textured/single-crystal alloys) → Hill or composite-specific criteria; (4) <strong>fatigue</strong> — von Mises predicts <em>yield</em>, not cyclic life; use stress-life (Goodman) or strain-life or critical-plane methods (Parts 2–3); (5) <strong>fracture</strong> with an existing crack — stress is singular at the tip, so a stress criterion is meaningless; use fracture mechanics (K vs K_IC, Parts 5–6); (6) under <strong>high hydrostatic tension</strong> where ductile void growth matters, pure von Mises misses pressure effects. The discipline is to name the material class and loading and pick accordingly — reciting "von Mises" universally is the trap.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Fatigue fundamentals — stress-life (S–N)</span></h2>
+<p>Most structural failures are fatigue. The stress-life approach governs high-cycle fatigue (HCF), where stresses are mostly elastic.</p>
+
+<h3>2.1 The S–N curve</h3>
+<div class="keyres">Plot stress amplitude S vs cycles to failure N (log–log) — the <strong>S–N curve</strong> (Wöhler curve). Higher amplitude → fewer cycles. Steels often show an <strong>endurance limit</strong> (a stress below which life is ~infinite, ~10⁶–10⁷ cycles); aluminum and many alloys do <em>not</em> — they keep declining, so a finite "fatigue strength at N cycles" is quoted instead.</div>
+
+<h3>2.2 Mean stress effects</h3>
+<p>S–N data is usually for fully-reversed loading (mean stress zero, R = σ_min/σ_max = −1). Real loading has a mean stress, which matters: a tensile mean stress reduces fatigue life. Corrections map a (σ_a, σ_m) combination to an equivalent fully-reversed amplitude:</p>
+<table>
+  <tr><th>Correction</th><th>Relation</th><th>Note</th></tr>
+  <tr><td>Goodman (linear)</td><td>σ_a/σ_e + σ_m/σ_ult = 1</td><td>common, slightly conservative</td></tr>
+  <tr><td>Soderberg</td><td>σ_a/σ_e + σ_m/σ_y = 1</td><td>most conservative (uses σ_y)</td></tr>
+  <tr><td>Gerber (parabolic)</td><td>σ_a/σ_e + (σ_m/σ_ult)² = 1</td><td>fits ductile data better, less conservative</td></tr>
+</table>
+<p>The <strong>Haigh diagram</strong> plots σ_a vs σ_m with these lines as the safe boundary — the working tool for HCF assessment with mean stress.</p>
+
+<h3>2.3 What reduces fatigue strength</h3>
+<p>Surface finish (roughness initiates cracks), size (larger → more flaws), stress concentrations (Part 9), environment (corrosion), temperature, and residual stress (compressive residual — shot peening — <em>improves</em> life). Modifying factors scale the baseline endurance limit.</p>
+
+<h3>2.4 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>A component sees a cyclic load with a tensile mean stress. Walk through assessing HCF safety with a Haigh/Goodman approach.</summary><div class="qa-body">(1) Get the loading in terms of <strong>alternating</strong> stress σ_a = (σ_max−σ_min)/2 and <strong>mean</strong> stress σ_m = (σ_max+σ_min)/2 at the critical location (from FE, using the cyclic stress range). (2) Get material properties: endurance limit σ_e (or fatigue strength at the target life) — corrected for surface finish, size, stress concentration (Kf, Part 9), temperature, and reliability — and ultimate strength σ_ult. (3) Plot/evaluate on a <strong>Haigh diagram</strong>: the Goodman line σ_a/σ_e + σ_m/σ_ult = 1 (or Gerber for less conservatism, Soderberg for more) defines the safe boundary. (4) The operating point (σ_m, σ_a) inside the line is safe; the <strong>fatigue safety factor</strong> is the ratio along a load line from the origin to the Goodman line over the distance to the operating point. (5) Tensile mean stress moves the point right, shrinking the allowable σ_a — so it reduces life, which the correction quantifies. (6) State assumptions/validity: HCF (elastic) regime, constant amplitude (else rainflow + Miner, Part 4), and the conservatism of the chosen line. This is the standard mean-stress HCF workflow and directly relevant to rotating-component assessment.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Strain-life &amp; low-cycle fatigue</span></h2>
+<p>When local stresses exceed yield (notches, low-cycle events), the stress-life approach fails and you must work in strain.</p>
+
+<h3>3.1 Why strain-life</h3>
+<p>At notches and under severe loading, local plastic strain occurs even if the bulk is elastic. Fatigue life there correlates with <em>strain</em> amplitude, not stress (stress saturates at yield). Low-cycle fatigue (LCF, &lt;~10⁴–10⁵ cycles) is strain-driven.</p>
+
+<h3>3.2 The Coffin–Manson / Basquin relation</h3>
+<div class="formula">Δε/2 = (σ_f′/E)(2N_f)^b + ε_f′(2N_f)^c</div>
+<p>The total strain amplitude splits into an <strong>elastic</strong> term (Basquin, σ_f′ fatigue strength coefficient, exponent b) dominating at high cycles, and a <strong>plastic</strong> term (Coffin–Manson, ε_f′ fatigue ductility coefficient, exponent c) dominating at low cycles. The crossover (transition life) separates LCF (plastic-dominated) from HCF (elastic-dominated) — unifying both regimes in one curve.</p>
+
+<h3>3.3 Neuber's rule (notch plasticity)</h3>
+<div class="keyres">To get the local notch strain from a nominal (elastic FE) stress, <strong>Neuber's rule</strong> relates the product of local stress and strain to the elastic prediction: K_t² · (S·e) = σ·ε (local). It corrects the elastic stress concentration for local yielding, giving the true local strain to feed strain-life. It's how you bridge an elastic FE result to a strain-based fatigue calculation at a notch (Part 9).</div>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>When do you use strain-life instead of stress-life, and how does Neuber's rule connect an elastic FE result to it?</summary><div class="qa-body">Use <strong>strain-life</strong> when significant <em>local plasticity</em> occurs — at notches/stress concentrations, under low-cycle high-amplitude loading (thermal-mechanical fatigue, start–stop cycles, LCF &lt;~10⁴–10⁵ cycles) — because there the local stress saturates at yield and can't discriminate life, whereas strain amplitude still correlates with it. Use stress-life for HCF where everything stays essentially elastic. <strong>Neuber's link:</strong> an elastic FE analysis gives an (over-)predicted elastic stress at the notch (nominal × K_t), but if that exceeds yield, the <em>real</em> local stress is lower and the <em>real</em> local strain higher than elastic theory says. Neuber's rule, K_t²·(S·e) = σ·ε, equates the elastic energy-like product to the actual local stress–strain product, so combined with the material's cyclic stress–strain curve you solve for the true local σ and ε from the elastic FE result. That local strain amplitude then enters the Coffin–Manson/Basquin strain-life equation to predict cycles to crack initiation. So the workflow is: elastic FE → Neuber correction for notch yielding → local strain → strain-life. This bridges your (elastic) FE stress results to a proper fatigue assessment at concentrations and shows you understand why elastic stress alone misleads at notches.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Variable amplitude — rainflow &amp; Miner's rule</span></h2>
+<p>Real load histories are irregular. Cycle counting plus a damage rule turns them into a life estimate — with important caveats.</p>
+
+<h3>4.1 Rainflow counting</h3>
+<p>A real stress–time history is a mess of varying peaks. <strong>Rainflow counting</strong> extracts equivalent constant-amplitude cycles (matching closed hysteresis loops) from the history, giving a set of (amplitude, mean, count) cycles you can apply S–N/strain-life data to. It's the standard algorithm for turning a measured/simulated load spectrum into countable cycles.</p>
+
+<h3>4.2 Miner's rule (linear damage)</h3>
+<div class="formula">Damage D = Σ (nᵢ / Nᵢ); failure predicted when D = 1</div>
+<p>Each cycle block i contributes damage nᵢ/Nᵢ (cycles applied / cycles to failure at that amplitude); sum and fail at D=1. Simple and ubiquitous.</p>
+
+<h3>4.3 What Miner quietly assumes away</h3>
+<div class="warn"><b>HIDDEN ASSUMPTIONS</b>Miner assumes <em>linear, sequence-independent</em> damage accumulation: it ignores load-order effects (a high–low sequence differs from low–high; overloads cause crack-growth retardation via plasticity-induced closure), gives only a point estimate (fatigue has large scatter), needs a mean-stress correction per cycle, and blurs initiation vs propagation. Real failures occur anywhere from D≈0.3 to D≈3. So Miner is an engineering estimate with documented unconservatism — for crack growth, cycle-by-cycle integration with retardation replaces it (Part 6).</div>
+
+<h3>4.4 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>"Rainflow + Miner gives the fatigue life." What does this quietly assume away?</summary><div class="qa-body">It assumes <strong>linear, sequence-independent damage accumulation</strong>, which hides several real effects: (1) <strong>load-order/sequence effects</strong> — Miner says a high–low and a low–high sequence give identical damage, but they don't; in particular tensile <strong>overloads retard</strong> subsequent crack growth (plasticity-induced closure leaves compressive residual stress at the tip), so Miner can be unconservative or overconservative depending on order; (2) <strong>scatter</strong> — fatigue life is highly variable (factors of 2–3+), but Miner returns a single deterministic D, no distribution; (3) <strong>mean-stress</strong> — each rainflow cycle has its own mean that needs a Goodman/Gerber correction before applying S–N data, easily overlooked; (4) <strong>initiation vs propagation</strong> — S–N/Miner lumps them, whereas they're governed by different physics (and crack growth is better done by Paris integration, Part 6); (5) the failure criterion D=1 is itself approximate — observed failures span D≈0.3 to ≈3. So rainflow + Miner is a useful, standard <em>estimate</em>, not a precise prediction; for critical components you supplement with crack-growth analysis, a damage-tolerant approach, scatter factors, and test validation. Naming these assumptions is exactly the depth that distinguishes someone who <em>understands</em> fatigue from someone who runs a fatigue post-processor.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Fracture mechanics fundamentals</span></h2>
+<p>When a crack exists, stress-based criteria fail (stress is singular at the tip). Fracture mechanics characterizes the crack-tip field and predicts failure — the basis of your FRANC3D work.</p>
+
+<h3>5.1 The stress-intensity factor K</h3>
+<div class="keyres def">Near a crack tip, the stress field is singular: σ ~ K/√(2πr), where K is the <strong>stress-intensity factor</strong> — it scales the whole near-tip field. K = Y·σ·√(πa) (Y = geometry factor, σ = applied stress, a = crack length). Modes: I (opening), II (in-plane shear), III (tearing). Fracture occurs when K reaches the material's fracture toughness K_IC.</div>
+
+<h3>5.2 The energy view &amp; J-integral</h3>
+<ul>
+  <li><strong>Energy release rate G</strong> = energy released per unit crack advance; fracture when G = G_c (critical). For linear elasticity, G and K are equivalent: <strong>J = G = K²/E′</strong> (E′ = E plane stress, E/(1−ν²) plane strain).</li>
+  <li><strong>J-integral</strong> generalizes G to (some) nonlinear/elastic-plastic cases (EPFM) — a contour integral that is <em>path-independent</em> for elastic material. Path-independence is both a result and a verification check (if J varies with contour, your extraction/mesh is off — FEA-advanced deep dive).</li>
+</ul>
+
+<h3>5.3 LEFM validity</h3>
+<p>Linear elastic fracture mechanics (LEFM) assumes small-scale yielding — the crack-tip plastic zone is small compared to crack length and geometry. When plasticity is extensive (ductile, high toughness), use EPFM (J-integral, CTOD). Knowing the validity boundary (small-scale yielding) is the senior caveat.</p>
+
+<h3>5.4 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Derive/justify the relation J = K²/E′ and explain why path-independence of J is useful in FE.</summary><div class="qa-body"><strong>Relation:</strong> J equals the energy release rate G for elastic material (J=G=−dΠ/dA). Using the crack-closure concept, the energy released as the crack advances by Δa equals the work done by the near-tip stresses (∝K/√r) acting through the crack-opening displacements (∝K√r) integrated over Δa; performing that integral of the asymptotic K-field gives G = (1/E′)(K_I² + K_II²) + K_III²/(2μ), and for single-mode I, J = G = K_I²/E′, with E′=E (plane stress) or E/(1−ν²) (plane strain). So J and K are equivalent measures of crack-driving force in LEFM, just energy vs stress-field flavors. <strong>Path-independence usefulness in FE:</strong> for elastic material the J contour integral gives the same value on <em>any</em> contour around the tip, so (1) you can evaluate J on a contour <em>away</em> from the singular tip where the FE solution is more accurate (avoiding the poorly-resolved 1/√r field right at the tip), giving robust K extraction; (2) it provides a built-in <strong>verification check</strong> — if J varies with contour, your mesh/extraction is inadequate (refine, use quarter-point elements, FEA-advanced/FEA-core deep dives). This is precisely how SIFs are extracted reliably in FRANC3D-type workflows, and being able to state both the J=K²/E′ equivalence and the contour-independence verification use is strong, project-relevant depth.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Fatigue crack growth — Paris law &amp; damage tolerance</span></h2>
+<p>The damage-tolerant philosophy: assume a crack exists and predict its growth to critical size. This is the FRANC3D/GTFA H-flange workflow.</p>
+
+<h3>6.1 The Paris law</h3>
+<div class="keyres">da/dN = C(ΔK)^m — crack growth per cycle is a power law in the stress-intensity range ΔK = K_max − K_min over a cycle. The log–log da/dN vs ΔK curve has three regions: (I) a <strong>threshold</strong> ΔK_th below which cracks don't grow, (II) the stable Paris (linear) region, (III) rapid growth as K_max → K_IC (failure).</div>
+
+<h3>6.2 Life prediction by integration</h3>
+<ol class="deriv">
+  <li>Start from an assumed/detected initial crack a₀ (NDT detection limit).</li>
+  <li>Compute ΔK(a) = Y(a)·Δσ·√(πa) for the geometry (Y from FE/handbook).</li>
+  <li>Integrate the Paris law: N = ∫_{a₀}^{a_c} da / [C(ΔK)^m], from a₀ to the critical size a_c (where K_max = K_IC).</li>
+  <li>The result N is the predicted cycles (life) to failure — used to set inspection intervals (damage tolerance).</li>
+</ol>
+
+<h3>6.3 Load interaction — retardation</h3>
+<p>Overloads <em>retard</em> subsequent crack growth: the overload creates a large plastic zone leaving compressive residual stress that the crack must grow through (plasticity-induced closure). This is why simple cycle-summation (Miner-like) can be conservative for spectra with overloads, and why advanced models (Wheeler, Willenborg) account for it. The sequence-dependence Miner ignored (Part 4) is captured here cycle-by-cycle.</p>
+
+<h3>6.4 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Walk through a damage-tolerant life calculation for the H-flange crack, and the verification you'd do (FRANC3D context).</summary><div class="qa-body"><strong>Calculation:</strong> (1) assume an initial crack a₀ at the critical location (from the NDT detectable limit or a manufacturing-flaw assumption); (2) for the current geometry compute the stress-intensity factor K (and range ΔK over the load cycle) along the crack front — via FE with quarter-point elements and a J/interaction-integral extraction (FEA-advanced/FEA-core deep dives); (3) determine the growth direction (mixed-mode criterion — max tangential stress / max energy release) and advance the front a small Δa using the <strong>Paris law</strong> da/dN = C(ΔK)^m (with thresholds and any retardation model for spectrum loads); (4) remesh around the new front and repeat, integrating a vs N until K_max reaches K_IC (critical size a_c) — the integral N=∫da/[C(ΔK)^m] gives the cycles to failure, which sets inspection intervals. <strong>Verification:</strong> validate the SIF extraction against handbook solutions (Newman–Raju surface cracks, edge cracks) where K is known; check <strong>contour-independence</strong> of the J-integral and <strong>mesh convergence</strong> of K along the front; verify the growth integration on a near-constant-Y case with a closed-form a–N solution; and ultimately validate against any coupon/component test (a vs N). This is exactly the FRANC3D ritual — assume a crack, grow it with Paris, verify SIFs against knowns — and being able to narrate it end-to-end with the verification steps is a core differentiator from your GTFA work.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Turbomachinery HCF/LCF</span></h2>
+<p>The fatigue environment of your domain: rotating components see both low-cycle (start–stop, throttle) and high-cycle (vibratory) fatigue, often combined.</p>
+
+<h3>7.1 LCF vs HCF in engines</h3>
+<ul>
+  <li><strong>LCF:</strong> major thermal-mechanical cycles (start, takeoff, cruise, shutdown) — few thousands of cycles over life, high strain (thermal + centrifugal), strain-life governed (Part 3). Disks, where each flight is ~one cycle.</li>
+  <li><strong>HCF:</strong> vibratory stress at blade/system natural frequencies excited by the rotation — millions of cycles in minutes, low amplitude, stress-life governed (Part 2). Blades/airfoils, where resonance is the killer.</li>
+</ul>
+
+<h3>7.2 The Campbell diagram &amp; resonance</h3>
+<div class="keyres">A <strong>Campbell diagram</strong> plots component natural frequencies vs rotational speed, overlaid with <strong>engine-order</strong> excitation lines (integer multiples of rev speed). Crossings within the operating speed range are potential resonances — where vibratory stress amplifies dangerously. HCF design avoids placing crossings of important modes in the operating range, or ensures adequate damping/margin there.</p></div>
+
+<h3>7.3 Combined HCF/LCF &amp; mistuning</h3>
+<ul>
+  <li><strong>Combined HCF/LCF:</strong> a steady (LCF mean from centrifugal/thermal) stress plus a vibratory (HCF alternating) stress — assessed together on a Goodman/Haigh diagram (the LCF stress is the mean, HCF the alternating).</li>
+  <li><strong>Mistuning:</strong> small blade-to-blade variations break cyclic symmetry and can <em>localize</em> vibration energy in a few blades, raising peak response well above the tuned prediction — a major HCF risk requiring full-wheel or statistical analysis (modeling deep dive, symmetry).</li>
+</ul>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Outline a complete HCF assessment for a turbine blade, integrating dynamics and fatigue.</summary><div class="qa-body">(1) <strong>Modal analysis</strong> (FEA-advanced/numerical deep dives) — extract the blade's natural frequencies and mode shapes, ideally with the right pre-stress (centrifugal stiffening at speed). (2) <strong>Campbell diagram</strong> — plot mode frequencies vs rotational speed against engine-order excitation lines; identify resonant crossings within the operating range (the candidate HCF conditions). (3) <strong>Forced/harmonic response</strong> at the resonant crossings — compute the actual vibratory stress amplitude, which depends on the excitation magnitude and especially the <strong>damping</strong> (the dominant uncertainty; calibrate from test). (4) <strong>Mean stress</strong> — get the steady stress (centrifugal + thermal + gas-bending) at the critical location (the LCF/steady component). (5) <strong>Combined HCF assessment</strong> — place (mean = steady, alternating = vibratory) on a <strong>Goodman/Haigh diagram</strong> against the (corrected) fatigue limit; check the safety margin. (6) <strong>Mistuning</strong> — recognize that blade-to-blade variation can localize energy and raise peak vibratory stress above the tuned prediction, so apply a mistuning factor or do a full-wheel/statistical analysis. (7) State validity/uncertainty — damping, excitation level, and mistuning are the big unknowns; bound conservatively. This integrates modal dynamics, forced response, mean-stress fatigue, and mistuning into one coherent HCF story — exactly the turbomachinery-savvy, cross-module answer that showcases both your structures depth and your dynamics understanding.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Bolted joints &amp; assembly mechanics</span></h2>
+<p>Your design-rotation work (OTC/TDP, K-flange, bolt work) lives here. Joint mechanics is subtle and a common interview probe.</p>
+
+<h3>8.1 Preload &amp; the joint stiffness diagram</h3>
+<div class="keyres">A tightened bolt carries a <strong>preload</strong> F_i (from tightening torque). Under external load, the bolt and the clamped members share it according to their relative stiffnesses (the <strong>joint stiffness diagram</strong> / triangle): the bolt takes a fraction C = k_b/(k_b+k_m) of the external load, the joint takes (1−C). Because the clamped members are usually much stiffer than the bolt (k_m ≫ k_b), the bolt sees only a <em>small</em> fraction of the external load — which is exactly why preload protects bolts from fatigue.</div>
+
+<h3>8.2 Why preload improves bolt fatigue</h3>
+<p>Since the bolt carries only C·(external load) on top of preload, the <em>alternating</em> stress in the bolt from a cyclic external load is small (C is small for stiff joints) — keeping the bolt well inside its fatigue limit. Lose preload (loosening, embedment, gasket creep) and C effectively rises and separation can occur, so the bolt suddenly sees the full cyclic load → fatigue failure. Hence preload control is a fatigue-critical design parameter.</p>
+
+<h3>8.3 Separation &amp; the design checks</h3>
+<ul>
+  <li><strong>Separation:</strong> if the external tensile load exceeds the clamping capacity, the joint gaps — then the bolt carries the full load (bad). Design keeps a separation margin.</li>
+  <li>Checks: bolt static strength (preload + share of load), bolt fatigue (alternating share vs limit), joint separation margin, and thread/bearing stresses. Torque–preload scatter (friction variability) means preload is uncertain — design with margin.</li>
+</ul>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>Explain why a properly preloaded bolt has good fatigue life, and what happens if preload is lost.</summary><div class="qa-body">When a bolt is preloaded, the bolt and the clamped members form a stiffness system: an external tensile load is shared between them in proportion to their stiffnesses, with the bolt taking the fraction C = k_b/(k_b+k_m). Because the clamped members are typically much stiffer than the slender bolt (k_m ≫ k_b), C is small — so a <em>cyclic</em> external load produces only a small <em>alternating</em> stress in the bolt (≈ C × load range), keeping it well below the fatigue limit even though the mean (preload) stress is high. The preload essentially shields the bolt from the cyclic load by routing most of it through the clamped members (the joint "breathes" very little). <strong>If preload is lost</strong> (vibration loosening, embedment/relaxation, gasket creep, thermal effects): the clamping diminishes, the bolt's load share rises, and if the joint approaches <strong>separation</strong> the bolt suddenly carries the <em>full</em> external cyclic load — its alternating stress jumps dramatically, driving rapid fatigue failure (a common real failure mode). That's why preload magnitude and retention (locking features, controlled torque, re-torque, accounting for torque–preload scatter) are fatigue-critical, and why the joint-stiffness diagram is the core design tool. This connects directly to your K-flange/bolt design-rotation work and is a frequently-asked joint-mechanics question.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Stress concentration &amp; notch effects</span></h2>
+<p>Cracks start at concentrations. The Kt/Kf distinction and notch sensitivity are essential fatigue concepts.</p>
+
+<h3>9.1 Kt — the elastic stress concentration factor</h3>
+<p>A geometric discontinuity (hole, fillet, notch) raises local stress by the <strong>theoretical (elastic) stress concentration factor</strong> Kt = σ_peak/σ_nominal (e.g. Kt = 3 for a small hole in a wide plate — Kirsch solution). Kt depends only on geometry and is what an elastic FE gives at the notch (before any yielding).</p>
+
+<h3>9.2 Kf — the fatigue notch factor &amp; notch sensitivity</h3>
+<div class="keyres">For fatigue, the <em>effective</em> stress concentration <strong>Kf</strong> (= ratio of unnotched to notched fatigue strength) is usually <em>less</em> than Kt, because fatigue responds to a stressed <em>volume</em>, not a single point — sharp notches have a steep gradient so less material is highly stressed. The <strong>notch sensitivity</strong> q relates them: Kf = 1 + q(Kt − 1), with q from 0 (notch-insensitive) to 1 (fully sensitive). Larger/sharper notches and stronger materials tend toward q→1.</div>
+
+<h3>9.3 Other effects</h3>
+<p>Size effect (larger parts → lower fatigue strength, more flaws, larger stressed volume), surface finish (rough → earlier initiation), and surface treatments (shot peening's compressive residual stress raises fatigue strength) all modify the baseline — applied as factors to the endurance limit (Part 2).</p>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>Why is the fatigue notch factor Kf usually less than the elastic Kt, and how do you use each?</summary><div class="qa-body">Kt is the purely elastic, geometric peak-stress amplifier (σ_peak/σ_nominal) — a point quantity from the elastic solution (e.g. Kt=3 for a hole). Kf, the fatigue notch factor, is the <em>effective</em> reduction in fatigue strength due to the notch, and it's usually <strong>less than Kt</strong> because fatigue crack initiation depends on the stress over a finite <em>volume/process zone</em>, not a single point: a sharp notch has a very steep stress gradient, so the peak stress acts over only a tiny region and the highly stressed volume is small, making the part behave as if the concentration were milder. The <strong>notch sensitivity</strong> q captures this: Kf = 1 + q(Kt−1), where q ranges from 0 (blunt/small notch, ductile/low-strength material — notch-insensitive, Kf→1) to 1 (sharp/large notch, high-strength material — fully sensitive, Kf→Kt). <strong>Usage:</strong> use Kt for static/elastic peak stress (and as the input to Neuber for notch plasticity, Part 3); use Kf to reduce the fatigue strength (or amplify the alternating stress) in a stress-life/HCF assessment — applying Kt directly to fatigue would be overly conservative. Knowing why fatigue "feels" a notch less than elasticity does — the stressed-volume/gradient argument — is the insight that separates a real fatigue understanding from plugging in Kt everywhere.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis — structures across your portfolio</span></h2>
+<p>Tie the structural-mechanics chain together and to your four structures-heavy projects.</p>
+
+<h3>10.1 The failure-assessment chain</h3>
+<div class="diagram"><pre>
+ STRESS ANALYSIS (FE) ── von Mises/principal: yield/static (Part 1)
+       │
+ NO CRACK ─► FATIGUE
+       │     HCF: S-N + mean stress (Goodman/Haigh) (Part 2,7)
+       │     LCF: strain-life + Neuber at notches (Part 3,9)
+       │     spectrum: rainflow + Miner (caveats!) (Part 4)
+       │
+ CRACK PRESENT ─► FRACTURE / DAMAGE TOLERANCE
+             K vs K_IC, J=K²/E′ (Part 5)
+             growth: Paris da/dN, integrate to a_c (Part 6)
+       │
+ JOINTS ─► preload, stiffness share, separation, bolt fatigue (Part 8)
+</pre><div class="cap">FIG DD10 — THE STRUCTURAL FAILURE-ASSESSMENT CHAIN.</div></div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Map your four structures projects onto this module's concepts.</summary><div class="qa-body"><strong>Split-case nonlinear FEA</strong> — multiaxial stress (von Mises, Part 1) from elastic–plastic + frictional contact; load cases (HCF/windmilling/manoeuvre) feed fatigue assessment (Parts 2,7); BC/contact idealization is the dominant uncertainty (modeling/V&V). <strong>PW812 NDS limits</strong> — a scaling-based (physics surrogate, modeling deep dive) route to allowable limits, i.e. a structural-margins methodology. <strong>GTFA H-flange / FRANC3D</strong> — pure damage tolerance: SIF extraction (K, J=K²/E′, Part 5), Paris-law crack growth to critical size (Part 6), verified against handbook SIFs and contour-independence — the fracture-mechanics core of this module. <strong>Design rotation (OTC/TDP, K-flange, bolts)</strong> — bolted-joint mechanics (preload, stiffness share, separation, bolt fatigue, Part 8) and stress concentrations at flanges/holes (Kt/Kf, Part 9). Across all four, the thread is the failure-assessment chain: stress → (fatigue if no crack / fracture if crack) → with joints and concentrations as the detail. Being able to place each project precisely on this chain — and name which method each used and why — demonstrates that your hands-on experience is backed by the governing theory, which is the strongest possible structures narrative.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>A part has a stress concentration, sees combined steady + vibratory load, and might contain a small flaw. Walk through the full assessment.</summary><div class="qa-body">Use the whole chain. (1) <strong>Stress analysis</strong> — FE for the elastic stress field; get the peak at the concentration (Kt) and the nominal field (Part 9). (2) <strong>Static/yield check</strong> — von Mises vs yield with appropriate margin (Part 1); if local stress exceeds yield, apply Neuber to get true local strain (Part 3). (3) <strong>Fatigue (no-crack / initiation)</strong> — separate the loading into steady (mean) and vibratory (alternating); if HCF (elastic), assess on a Goodman/Haigh diagram using Kf-reduced fatigue strength (Parts 2,7,9); if local plasticity at the notch, use strain-life via Neuber (Part 3); for a spectrum, rainflow + Miner with its caveats (Part 4). (4) <strong>Damage tolerance (flaw present)</strong> — assume an initial crack at the concentration (size from NDT limit), compute K including the concentration's effect, and integrate Paris-law growth to critical size to get inspection-interval life (Parts 5,6), accounting for the mean (steady) stress's effect on ΔK and any retardation. (5) <strong>Combine &amp; bound</strong> — the steady load is the mean for both fatigue and crack growth; the vibratory load is the alternating driver; state validity (small-scale yielding for LEFM, HCF elastic assumption) and bound the dominant uncertainties (damping, flaw size, preload if a joint). This integrates concentration, combined-load fatigue, and fracture into one coherent damage-tolerant assessment — exactly the kind of complete structural reasoning that showcases your experience end-to-end.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-10</b>This is your home turf — if you can cleanly state mean-stress corrections, the strain-life/Neuber bridge, Miner's hidden assumptions, J=K²/E′ with contour-independence, Paris-law life integration, bolted-joint load sharing, and Kt-vs-Kf, your structures answers will be crisp and authoritative. Last module: <a href="deep-vv.html">V&amp;V, QA &amp; testing (DD-11)</a>. Quick-reference summary: <a href="mod-structures.html">MOD-10</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

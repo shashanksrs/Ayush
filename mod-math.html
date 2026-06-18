@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Math Foundations — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-01</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">SCHEDULE<b>Weeks 1–3</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~30 h</b></div>
+    <div class="tb-cell">FEEDS<b>MOD-02, 03, 04, 05</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Math foundations</h1>
+    <p>Everything downstream — solvers, FEA, geometry — stands on this. You learned all of it at IIT Ropar; the job now is recovering it to <em>whiteboard speed</em>. Work with paper, not just reading.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-math.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Math foundations (DD-01)</b>
+  <span>10-part full treatment — every result here derived, worked, and drilled with practice problems. Study it all in one place; no textbook needed.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Vectors, matrices, and the four subspaces</span></h2>
+<p><strong>Why interviews care:</strong> "Is this system solvable?" and "why is my stiffness matrix singular?" are rank questions. A free-floating FE model has a singular K precisely because rigid-body modes live in its null space.</p>
+<ul>
+  <li><strong>Rank</strong> = number of independent rows/columns = dimension of the column space. <code>Ax=b</code> solvable iff <code>b</code> ∈ column space of A.</li>
+  <li><strong>Null space</strong>: all x with Ax=0. For an unconstrained 3D FE stiffness matrix, dim(null) = 6 — three translations, three rotations. Constraints (BCs) remove them. <em>This is the interview bridge from math to your daily ANSYS life: "insufficient constraint" errors = nontrivial null space.</em></li>
+  <li><strong>Determinant</strong> ≠ practical singularity test (it scales terribly); conditioning is (see §3).</li>
+  <li><strong>Symmetric matrices</strong>: real eigenvalues, orthogonal eigenvectors. K from a Galerkin FEM with symmetric bilinear form is symmetric — know <em>why</em> (the weak form a(u,v)=a(v,u)).</li>
+</ul>
+<div class="formula">A = QΛQᵀ (symmetric eigendecomposition) · A = UΣVᵀ (SVD, any matrix) · K v = λ M v (generalized, modal analysis)</div>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Eigenvalues, eigenvectors, SVD</span></h2>
+<p><strong>Physical anchors you already own:</strong> natural frequencies/mode shapes (your HCF work) are eigenpairs of <code>K v = ω² M v</code>; buckling loads are eigenvalues of <code>(K + λ K_g) v = 0</code>; principal stresses are eigenvalues of the stress tensor (3×3 symmetric).</p>
+<ul>
+  <li>Eigenvector: direction the map only stretches. Eigenvalue: the stretch factor.</li>
+  <li>Symmetric ⇒ spectral theorem ⇒ orthonormal eigenbasis ⇒ modal superposition works (modes decouple the equations of motion).</li>
+  <li><strong>SVD</strong> A = UΣVᵀ exists for <em>any</em> matrix; σᵢ ≥ 0. Uses: rank determination, low-rank approximation (Eckart–Young), least squares via pseudoinverse, PCA (your ML project used this implicitly), condition number κ₂ = σ_max/σ_min.</li>
+  <li>Principal stress computation = eigendecomposition of σ (symmetric 3×3): guaranteed real principal values, orthogonal principal directions. Say this in interviews — it links math to your stress reports.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Positive definiteness &amp; conditioning</span></h2>
+<ul>
+  <li><strong>SPD:</strong> xᵀAx &gt; 0 ∀x≠0 ⇔ all eigenvalues &gt; 0 ⇔ Cholesky exists. A properly constrained linear-elastic stiffness matrix is SPD because xᵀKx = 2 × strain energy &gt; 0 for any nonzero admissible displacement. <em>Memorize that sentence; it is asked constantly.</em></li>
+  <li><strong>Condition number</strong> κ(A)=‖A‖‖A⁻¹‖ = σ_max/σ_min (2-norm). Rule of thumb: you lose ~log₁₀κ digits of accuracy. Sources of bad κ in FE: huge stiffness contrasts (penalty contact! stiff fastener vs soft flange), bad element aspect ratios, near-mechanisms, inconsistent units.</li>
+  <li>CG iteration count grows like √κ — the reason preconditioning exists (see <a href="mod-numerical.html">Numerical §5</a>).</li>
+</ul>
+<div class="warn"><b>RED FLAG ANSWER</b>"I'd check if the determinant is near zero." Determinant of a scaled matrix changes by αⁿ; κ doesn't. Saying determinant for singularity detection marks you as numerically naive.</div>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Multivariable calculus &amp; the integral theorems</span></h2>
+<p>The divergence theorem is <em>the</em> tool that turns strong forms into weak forms — you'll use it every time you derive FEA in <a href="mod-fea-core.html">MOD-03</a>.</p>
+<div class="formula">∫_Ω ∇·F dΩ = ∫_Γ F·n dΓ  (divergence/Gauss) · ∫_Ω (∇·σ + b) · v dΩ → −∫_Ω σ:∇v dΩ + ∫_Γ (σn)·v dΓ + ∫_Ω b·v dΩ (integration by parts in 3D)</div>
+<ul>
+  <li>Gradient (scalar→vector), divergence (vector→scalar), curl (vector→vector), Laplacian = div grad.</li>
+  <li>Directional derivative &amp; Jacobian matrix — also the geometric Jacobian of isoparametric mapping (same animal, different costume).</li>
+  <li>Chain rule in matrix form: needed to derive B-matrices and to explain mapping derivatives ∂N/∂x = J⁻¹ ∂N/∂ξ.</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Index notation &amp; tensors</span></h2>
+<ul>
+  <li>Summation convention: repeated index sums. σᵢⱼ,ⱼ + bᵢ = 0 is equilibrium; εᵢⱼ = ½(uᵢ,ⱼ + uⱼ,ᵢ) is small strain; σᵢⱼ = Cᵢⱼₖₗ εₖₗ is Hooke.</li>
+  <li>Kronecker δᵢⱼ and permutation εᵢⱼₖ; the identity εᵢⱼₖεᵢₘₙ = δⱼₘδₖₙ − δⱼₙδₖₘ (derive once, remember forever).</li>
+  <li>Tensor = multilinear map with proper transformation rule; stress is a 2nd-order tensor because traction t = σn must be frame-consistent.</li>
+  <li>Invariants I₁, I₂, I₃ of stress; deviatoric split σ = s + (I₁/3)δ; von Mises = √(3J₂). You report von Mises daily — be able to <em>derive</em> J₂ = ½ sᵢⱼsᵢⱼ.</li>
+</ul>
+
+<h2 id="s6"><span class="secno">§6</span><span class="sec-title">Calculus of variations &amp; energy principles</span></h2>
+<ul>
+  <li>Functional Π[u] = ∫ F(x,u,u′) dx; stationarity δΠ=0 ⇒ Euler–Lagrange equation F_u − d/dx F_{u′} = 0.</li>
+  <li><strong>Minimum potential energy:</strong> Π(u) = ½∫ε:C:ε dΩ − ∫b·u dΩ − ∫t̄·u dΓ. δΠ = 0 ⇔ weak form ⇔ (with smoothness) strong equilibrium. This triangle — energy / weak / strong — is a favorite whiteboard target.</li>
+  <li>Rayleigh–Ritz: assume u ≈ Σaᵢφᵢ with admissible φᵢ, minimize Π over aᵢ. FEM = Ritz with piecewise-polynomial, locally supported φᵢ. Saying "FEM is Ritz with compactly supported bases, which is what makes K sparse" is a strong-signal sentence.</li>
+</ul>
+
+<h2 id="s7"><span class="secno">§7</span><span class="sec-title">ODE &amp; PDE classification</span></h2>
+<table>
+  <tr><th>Class</th><th>Canonical PDE</th><th>Physics</th><th>Numerical character</th></tr>
+  <tr><td>Elliptic</td><td>∇²u = f</td><td>Static stress/thermal equilibrium</td><td>BVP; global influence; SPD systems; smooth solutions</td></tr>
+  <tr><td>Parabolic</td><td>u_t = α∇²u</td><td>Transient heat, diffusion (your thesis!)</td><td>IBVP; information diffuses; implicit time stepping favored</td></tr>
+  <tr><td>Hyperbolic</td><td>u_tt = c²∇²u</td><td>Wave/stress waves, explicit dynamics</td><td>Finite signal speed; CFL limit; explicit natural</td></tr>
+</table>
+<p>Classify 2nd-order PDE a u_xx + 2b u_xy + c u_yy + … by discriminant b²−ac: &lt;0 elliptic, =0 parabolic, &gt;0 hyperbolic. <strong>Interview bridge:</strong> "static stress analysis is elliptic — that's why a load anywhere changes displacement everywhere, and why we solve one big coupled system instead of marching."</p>
+
+<h2 id="whiteboard"><span class="secno">§8</span><span class="sec-title">Whiteboard example (rehearse on paper)</span></h2>
+<div class="note"><b>TASK</b>"Show that the stiffness matrix of a linear elastic FE model with sufficient constraints is symmetric positive definite, and state what happens without constraints."</div>
+<ol>
+  <li>K_ab = a(φ_a, φ_b) = ∫ B_aᵀ C B_b dΩ with C symmetric ⇒ K symmetric.</li>
+  <li>For nodal vector d ≠ 0, dᵀKd = ∫ ε(u_h):C:ε(u_h) dΩ = 2U ≥ 0; C positive definite on strains ⇒ equals 0 only if ε(u_h)=0 everywhere ⇒ u_h is a rigid-body motion.</li>
+  <li>With constraints eliminating rigid-body modes, ε=0 ⇒ d=0, so dᵀKd&gt;0: SPD. Without them, the 6 rigid-body modes span null(K): singular, solver fails or returns garbage — exactly ANSYS's "pivot" warnings.</li>
+</ol>
+
+<h2 id="qa"><span class="secno">§9</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>What does an eigenvector of a matrix mean, physically?</summary><div class="qa-body">
+A direction the linear map doesn't rotate — only scales by the eigenvalue. Anchor with your own work: mode shapes in your PW1500G HCF analysis are eigenvectors of (K, M); the natural frequency comes from the eigenvalue. Principal stress directions are eigenvectors of the stress tensor.
+<div class="saydont"><div class="say"><b>SAY</b>"In my HCF work, mode shapes are exactly the eigenvectors of the K–M pencil…"</div><div class="dont"><b>DON'T</b>Recite the definition with no physical anchor — wastes a free chance to show domain depth.</div></div>
+</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why must a stiffness matrix be positive definite, and when is it not?</summary><div class="qa-body">
+dᵀKd is twice the strain energy of the displacement field d. Energy is positive for any actual deformation, zero only for rigid-body motion. Properly constrained ⇒ SPD. Not SPD when: rigid-body modes remain (under-constrained), mechanisms exist, geometric stiffness makes it indefinite near buckling, or in some contact/plasticity tangents (non-symmetric or indefinite tangent K — mention frictional contact makes K non-symmetric, you saw the unsymmetric solver option in ANSYS).
+</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>What is the condition number and why should an FE analyst care?</summary><div class="qa-body">
+κ = σ_max/σ_min; it amplifies relative input error into output error and you lose ≈ log₁₀κ digits. FE causes: stiffness contrast (penalty contact stiffness orders above structure — your NAI valve interface!), sliver/aspect-ratio elements, soft springs added "to stabilize." Consequences: direct solvers lose accuracy, iterative solvers crawl. Fix: sensible penalty scaling, mesh quality, preconditioning, consistent units.
+</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>State the divergence theorem and show where it appears in FEA.</summary><div class="qa-body">
+∫_Ω ∇·F dΩ = ∫_Γ F·n dΓ. In FEA it executes integration by parts: weighting equilibrium ∇·σ + b = 0 by v and applying the theorem moves one derivative off σ onto v, producing −∫σ:∇v + ∫(σn)·v dΓ + ∫b·v. That's what (1) lowers continuity demands so C⁰ elements suffice and (2) makes tractions appear naturally on the boundary (natural BCs).
+</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Derive von Mises stress from first principles.</summary><div class="qa-body">
+Deviatoric split s = σ − (tr σ/3)I removes the hydrostatic part (no yielding from pure pressure in metals). J₂ = ½ s:s is the deviatoric quadratic invariant. Calibrate against uniaxial yield: uniaxial σ gives s = diag(2σ/3, −σ/3, −σ/3) ⇒ J₂ = σ²/3, so define σ_vM = √(3J₂); then σ_vM = σ in uniaxial tension. Yield: σ_vM = σ_y. Mention you use it daily for ductile components and that it's pressure-insensitive — contrast with Drucker–Prager if asked.
+</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>What is the Euler–Lagrange equation and how does it connect to FEM?</summary><div class="qa-body">
+For Π[u]=∫F(x,u,u′)dx, δΠ=0 gives F_u − (F_{u′})′ = 0. For elasticity Π = strain energy − load potential; δΠ=0 yields the weak equilibrium statement, whose strong (Euler–Lagrange) form is ∇·σ + b = 0 plus natural BCs. FEM doesn't solve the E–L equation directly — it minimizes Π over a finite-dimensional subspace (Ritz), which is equivalent to the Galerkin weak form for symmetric problems. Bonus: Galerkin solution is the energy-norm best approximation in the subspace (Céa's lemma idea).
+</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Why are the eigenvalues of a symmetric matrix real, and why does it matter for modal analysis?</summary><div class="qa-body">
+Sketch: Av = λv ⇒ v̄ᵀAv = λ v̄ᵀv; conjugate-transpose the same relation with A real symmetric ⇒ λ̄ v̄ᵀv. Hence λ = λ̄: real. Eigenvectors of distinct eigenvalues are orthogonal. Matters because: modal frequencies must be real (physical), mass-orthogonal modes decouple M ü + K u = f into independent SDOF oscillators — the entire basis of modal superposition and of HCF assessments like yours.
+</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Your stiffness matrix solves fine but results look wrong by orders of magnitude. Walk me through a numerical-linear-algebra diagnosis.</summary><div class="qa-body">
+(1) Units audit — mixed mm/N/MPa vs m/N/Pa is the #1 cause. (2) Conditioning: query solver's pivot/condition estimate; look for stiffness contrasts (penalty, stiff MPCs, tiny elements). (3) Constraint check: rigid-body modes barely suppressed by one soft spring create near-singular K — answers dominated by spring choice. (4) Element quality extremes (Jacobian near zero). (5) Verify with an energy sanity check: external work vs strain energy. The expert signal is presenting it as a structured differential diagnosis, not "I'd re-mesh."
+</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>When is the tangent stiffness in a nonlinear solve non-symmetric, and what does that cost?</summary><div class="qa-body">
+Frictional contact (non-associative slip), non-associative plasticity (e.g., Drucker–Prager with ψ≠φ), follower loads (pressure on largely deforming surfaces), some multiphysics couplings. Cost: must store/factor full matrix (≈2× memory, more flops), CG unusable → GMRES/BiCGStab or unsymmetric direct; possible loss of guaranteed descent in line search. You can anchor this: ANSYS's NROPT,UNSYM you likely toggled for frictional contact on the split-case.
+</div></details>
+
+<h2 id="links"><span class="secno">§10</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Feeds directly into: <a href="mod-numerical.html">Numerical techniques</a> (conditioning → solvers), <a href="mod-fea-core.html">FEA core</a> (variational → weak form), <a href="mod-geometry.html">Geometry</a> (Jacobians, transformations).</li>
+  <li>Books: Strang, <em>Linear Algebra and Its Applications</em> (or MIT 18.06 lectures — free online); Kreyszig, <em>Advanced Engineering Mathematics</em> (tensor/vector chapters); Gelfand &amp; Fomin, <em>Calculus of Variations</em> (first 2 chapters only). Full list with links on the <a href="resources.html">resources page</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

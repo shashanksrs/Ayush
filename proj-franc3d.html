@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GTFA H-Flange / FRANC3D — Project Deep-Dive</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">PROJECT<b>PRJ-03</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — fracture credibility</b></div>
+    <div class="tb-cell">ASSET<b>GTFA H-flange crack growth</b></div>
+    <div class="tb-cell">REHEARSE<b>Thursdays + Wk 11</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Project deep-dive</span>
+    <h1>GTFA H-flange crack growth (FRANC3D)</h1>
+    <p>Production damage-tolerance work with a specialist tool. Combined with your phase-field thesis, it makes you a rare candidate who has done fracture <em>two fundamentally different ways</em>. This page sharpens the production half.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="story"><span class="secno">§1</span><span class="sec-title">The 60-second version</span></h2>
+<blockquote>"I performed 3D crack-growth analysis on the GTFA H-flange using FRANC3D coupled with the global FE model: inserted an initial flaw at the critical location, FRANC3D locally remeshes around the crack front, extracts mixed-mode stress intensity factors via the M-integral along the front, grows the crack per Paris-law data through the mission spectrum, and iterates — remesh, solve, extract, grow — until critical size. The output fed inspection-interval and damage-tolerance dispositions. I validated SIF extraction against handbook cases before trusting production geometry."</blockquote>
+
+<h2 id="anatomy"><span class="secno">§2</span><span class="sec-title">Technical anatomy — own every box</span></h2>
+<ul>
+  <li><strong>The FRANC3D loop:</strong> submodel extraction around the flaw region → crack insertion (geometry Boolean + template remesh: rings of quarter-point wedge/brick elements around the front — connect to <a href="mod-fea-core.html">MOD-03 §4</a> quarter-point math) → uncracked far mesh untouched → solve in the host FE code → SIF extraction (M-/interaction integral: mixed-mode K_I, K_II, K_III along the front, domain-form, contour-independence checked) → growth law (Paris with R-ratio handling; kink angle from mixed-mode criterion, e.g., max tangential stress) → front advance + remesh → repeat.</li>
+  <li><strong>Why M-integral over displacement correlation:</strong> energy/domain integrals are far less mesh-sensitive; interaction form separates modes cleanly. Know that J alone can't separate modes — the auxiliary-field trick does (<a href="mod-fea-advanced.html">MOD-04 §5</a>).</li>
+  <li><strong>Spectrum &amp; life:</strong> mission cycle → stress history at the crack → ΔK per cycle/sub-cycle → integration (cycle-by-cycle or block); retardation models if used; output a vs N and the inspection logic built on it (<a href="mod-structures.html">MOD-10 §3 expert Q</a> — rehearse that one with this project as the example).</li>
+  <li><strong>Validation ritual:</strong> handbook benchmark (e.g., surface crack in a plate vs Newman–Raju solution) before production use — your strongest V&amp;V exhibit; quantify the agreement you achieved.</li>
+</ul>
+
+<h2 id="follow"><span class="secno">§3</span><span class="sec-title">Likely &amp; hard follow-ups</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl i">Q</span>"Why FRANC3D's remeshing approach instead of XFEM in the host code?"</summary><div class="qa-body">Accuracy and maturity at the crack front: conforming quarter-point template meshes + domain integrals give SIFs you can certify against handbooks; commercial XFEM in 3D has historically weaker tip accuracy and integration robustness for growth with lifing-grade SIFs. XFEM wins when remeshing is prohibitive or cracks are many/arbitrary. Then the breadth move: "and I've also implemented phase-field fracture myself — three paradigms, three tradeoff profiles" (deliver the comparison from <a href="mod-fea-advanced.html">MOD-04 advanced Q</a>).</div></details>
+<details class="qa"><summary><span class="lvl i">Q</span>"How do you choose the initial flaw size and location?"</summary><div class="qa-body">Location: governing stress/temperature hotspot from the stress analysis plus any service/fleet findings — the crack goes where the physics and the field evidence say. Size: NDI capability basis (a reliably-detectable flaw per the applicable inspection method/POD), or program-specified anomaly assumptions; the DT philosophy is "assume the largest flaw you could have missed." Volunteer the sensitivity: life is dominated by the small-crack end (Paris integration math — <a href="mod-structures.html">MOD-10 intermediate Q</a>), so this assumption drives everything, which is why it's specification-controlled rather than analyst-chosen.</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"Your crack front develops a strange shape after a few growth steps. What do you check?"</summary><div class="qa-body">Ordered diagnosis: (1) SIF quality along the front — contour independence per point, template mesh quality after remeshing (FRANC3D can produce poor local elements on tricky geometry; inspect); (2) front-fitting/smoothing artifacts — raw advance points are noisy, the spline fit can oscillate (adjust fitting, smaller steps); (3) physics check — non-uniform K along the front legitimately drives shape change toward iso-K fronts (semi-elliptical evolution is REAL; don't "fix" physics); (4) growth-step size — too large a Δa per step distorts shape evolution (halve and compare: a convergence study in step size); (5) boundary interactions — front approaching a free surface changes constraint (surface-point corrections). Distinguishing numerical artifact from genuine iso-K evolution is exactly the judgment this question screens.</div></details>
+<details class="qa"><summary><span class="lvl x">Q</span>"Defend using LEFM at all here — where would it break?"</summary><div class="qa-body">Validity: small-scale yielding — plastic zone r_p ≈ (1/2π)(K_max/σ_y)² must be ≪ crack size and ligament; flange operating stresses well below yield away from concentrations make this typically sound. It breaks: at high-temperature locations if creep enters (time-dependent crack growth — different regime), under large-scale plasticity at extreme cases (HLSD-class events → EPFM/J-based or limit-load arguments take over), for very small cracks (short-crack regime where ΔK_th and similitude fail — handled by conservative short-crack treatment), and with significant residual stresses unaccounted (superpose them in K). Closing the answer with "and our process bounded each of these" turns theory into certification-grade judgment.</div></details>
+
+<h2 id="ownership"><span class="secno">§4</span><span class="sec-title">Ownership checks, tradeoffs, improvements</span></h2>
+<ul>
+  <li>Have ready: crack-front node counts/rings (roughly), growth steps to critical, total life order-of-magnitude, the handbook case used for validation and its agreement %, which mode dominated (likely K_I) and how mixed-mode kinking was handled.</li>
+  <li>Tradeoffs: submodel scope vs cost; Paris data conservatism (which curve, what R-ratio treatment); step size vs runtime.</li>
+  <li>Improvements you'd make as a methods engineer: scripted FRANC3D↔solver loop with automatic SIF-quality gates (contour spread thresholds), step-size convergence automation, and a regression suite of benchmark cracks guarding tool/solver updates (<a href="mod-vv.html">MOD-11 §3</a>).</li>
+</ul>
+<div class="saydont"><div class="say"><b>SAY</b>"I never trusted a production SIF until the same pipeline reproduced handbook solutions."</div><div class="dont"><b>DON'T</b>Claim deep knowledge of FRANC3D internals you don't have — you know the loop, the integrals, and the validation; that's plenty when stated precisely.</div></div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

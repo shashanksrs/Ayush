@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V&amp;V, QA &amp; Testing — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-11 · from MOD-11</b></div>
+    <div class="tb-cell">PRIORITY<b>Medium — but your differentiator</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~10–12 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Verification, validation, QA &amp; testing — deep dive</h1>
+    <p>How you <em>know</em> a simulation is right: code verification (MMS, order checks), solution verification (mesh convergence, GCI), validation against experiment, uncertainty quantification, and the configuration-control/auditability culture that makes a tool trustworthy. This is the connective tissue of every other module and the heart of your methods-engineer positioning. Quick-reference: <a href="mod-vv.html">MOD-11</a>.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>V&amp;V is the discipline that separates a methods engineer from a tool user — and your strongest cultural fit signal. Own the verification-vs-validation distinction (Part 1), MMS &amp; order-of-accuracy (Part 2), GCI/Richardson (Part 3), and the calibration-vs-validation trap (Part 5). Part 9 (what makes a tool trustworthy) is your candidacy thesis — rehearse it.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">The fundamental distinction — verification vs validation</span></h2>
+<p>Get this distinction crisp; it organizes the entire field and is a frequent opening question.</p>
+
+<h3>1.1 The definitions</h3>
+<div class="keyres def"><strong>Verification</strong> = "solving the equations <em>right</em>" — is the code/model a correct numerical solution of the chosen mathematical model? (A math question, no experiment needed.) <strong>Validation</strong> = "solving the <em>right</em> equations" — does the chosen model represent reality, judged against experiment? (A physics question, needs data.)</div>
+
+<h3>1.2 The two sub-questions of verification</h3>
+<ul>
+  <li><strong>Code verification:</strong> is the code free of bugs and solving the equations at the theoretical order of accuracy? (MMS, benchmarks — Part 2.)</li>
+  <li><strong>Solution verification:</strong> for <em>this</em> run, is the discretization (mesh, timestep) fine enough — is the numerical error acceptable? (Mesh convergence, GCI — Part 3.)</li>
+</ul>
+
+<h3>1.3 Why the order matters</h3>
+<div class="warn"><b>VERIFY BEFORE YOU VALIDATE</b>If you compare an unverified simulation to experiment and they disagree, you can't tell whether the <em>model</em> is wrong (validation) or the <em>numerics</em> are wrong (verification) — or whether two errors cancelled to fake agreement. So verify first (numerics correct), then validate (model correct). Conflating them is a classic methodological error.</div>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>A simulation matches experiment to 3%. Why isn't that automatically "validated," and what could be hiding?</summary><div class="qa-body">Matching to 3% is encouraging but not proof of validation, for several reasons. (1) <strong>Verification not established</strong> — if the numerical error (mesh, timestep) is unquantified, the agreement could be coincidence: a model error and a discretization error cancelling to fake a good match (refine the mesh and it might get <em>worse</em>). Verify first. (2) <strong>Calibration ≠ validation</strong> — if the model's parameters were tuned on <em>this same</em> data, matching it is circular; validation requires comparison to <em>independent</em> data not used in calibration (Part 5). (3) <strong>Scope</strong> — agreement at one operating point, one quantity, one location doesn't validate the model across its intended domain; you've validated a point, not the model. (4) <strong>Measurement uncertainty</strong> — 3% agreement is meaningless if the experiment itself has ±10% uncertainty (the comparison is within noise), or overly strict if experimental uncertainty is tiny. (5) <strong>Single realization</strong> — no scatter/repeatability shown. So "validated" is a scoped, quantified claim — over what domain, against what independent data, with what uncertainties on both sides — not a single number. Being able to disassemble a casual "it's validated" claim this way is exactly the V&V rigor a methods/quality role wants.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Code verification — MMS &amp; order of accuracy</span></h2>
+<p>How you prove a code solves its equations correctly, even when no analytical solution exists for real problems.</p>
+
+<h3>2.1 The method of manufactured solutions (MMS)</h3>
+<div class="keyres">MMS is the gold standard for code verification: <strong>choose</strong> an arbitrary smooth solution u_exact, substitute it into the governing PDE to compute the source term it would require, add that source to the code, and check the code reproduces u_exact. Because you manufactured the answer, you know the exact error everywhere — for <em>any</em> equation, no physical solution needed.</div>
+
+<h3>2.2 Order-of-accuracy verification</h3>
+<p>The strongest check: run MMS (or a known solution) on successively refined meshes and confirm the error decreases at the <em>theoretical</em> rate (the observed order matches the formal order — O(h^p), FEA-core deep dive, Part 8). A code can give small errors yet have a bug that lowers the convergence order; only the order-of-accuracy test catches these reliably.</p>
+<ol class="deriv">
+  <li>Run on meshes h, h/2, h/4; compute the error (vs manufactured/known solution) each time.</li>
+  <li>Observed order p ≈ log(e₁/e₂)/log(h₁/h₂) — the slope on a log–log error-vs-h plot.</li>
+  <li>If p matches theory (e.g. 2 for linear elements in L²), the code is order-verified; if not, there's a bug or a violated assumption (singularity, under-integration).</li>
+</ol>
+
+<h3>2.3 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>Why is order-of-accuracy verification stronger than just checking the error is "small"? Explain MMS in the process.</summary><div class="qa-body">A "small error" check can pass while a real bug exists: a coding error (wrong coefficient, a missing term, a subtly wrong boundary treatment) might still give a smallish error on one mesh — especially a coarse one — so you'd wrongly conclude the code is correct. The <strong>order of accuracy</strong> is far more discriminating: most bugs change the <em>rate</em> at which error decreases under refinement (e.g. a second-order method silently degraded to first order), so checking that the observed convergence order matches the theoretical order across refined meshes catches bugs that an error-magnitude check misses. <strong>MMS makes this possible for any equation:</strong> pick an arbitrary smooth exact solution, plug it into the PDE to derive the source term that solution requires, add that source to the code, and the code should now reproduce your chosen solution — so you know the exact error everywhere and can measure the convergence order precisely, even for equations with no physical closed-form solution. The combination — MMS to get exact error + order-of-accuracy across refinement — is the gold-standard code-verification technique, and knowing <em>why</em> it beats a magnitude check (bugs change the rate, not always the magnitude) is the depth that signals real V&V literacy.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Solution verification — convergence &amp; GCI</span></h2>
+<p>For a specific analysis, how do you quantify the numerical (discretization) error and decide the mesh is fine enough?</p>
+
+<h3>3.1 Mesh convergence study</h3>
+<p>Solve the quantity of interest (QoI) on systematically refined meshes; as h→0 it should approach an asymptote. Plot QoI vs mesh size (or DOF); if it's still changing significantly, you're not converged. Use a consistent refinement ratio and the <em>same</em> QoI (a well-defined, non-singular quantity — not a singular peak stress, FEA-core deep dive, Part 8).</p>
+
+<h3>3.2 Richardson extrapolation &amp; the Grid Convergence Index</h3>
+<div class="keyres">If the error behaves as ~C·h^p in the asymptotic range, <strong>Richardson extrapolation</strong> estimates the exact (h→0) value from two/three meshes, and the difference gives an error estimate. The <strong>Grid Convergence Index (GCI)</strong> packages this into a standardized, conservative error band with a safety factor — the accepted way to report discretization uncertainty (Roache). GCI on three meshes also checks you're in the asymptotic range (observed order ≈ formal order).</div>
+
+<h3>3.3 The asymptotic-range caveat</h3>
+<p>Richardson/GCI are only valid in the <em>asymptotic range</em> (meshes fine enough that the leading error term dominates and the observed order matches theory). On too-coarse meshes the estimate is unreliable. Always verify the observed order before trusting an extrapolated value — and recognize singular QoIs that never converge.</p>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Two analysts disagree on whether a result is mesh-converged. Resolve it with a defensible procedure.</summary><div class="qa-body">Replace opinion with a protocol both must accept. (1) <strong>Define the QoI precisely</strong> — pick a well-defined, physically meaningful, <em>non-singular</em> quantity (a region-averaged stress, a reaction, a J-integral — not a peak stress at a sharp corner, which never converges, FEA-core deep dive). A lot of "convergence" disagreements are really "wrong QoI." (2) <strong>Systematic refinement</strong> — solve on at least three meshes with a fixed refinement ratio (e.g. 2×). (3) <strong>Check the asymptotic range</strong> — compute the observed order of convergence and confirm it matches the formal order; if not, refine further before trusting any extrapolation. (4) <strong>Richardson extrapolation + GCI</strong> — estimate the converged value and a conservative error band (Grid Convergence Index, with its safety factor); if the GCI on the finest meshes is below the required tolerance, it's converged for the decision at hand. (5) <strong>Decide against a requirement</strong> — "converged" means "numerical error below what the decision needs," which should be stated up front. This turns a subjective argument into a quantified, standards-based verification procedure (Roache/GCI) — exactly what a methods/standards owner does, and a strong, concrete answer.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Benchmarks &amp; the patch test</span></h2>
+<p>Standard reference problems with known answers, used to verify codes and elements.</p>
+
+<h3>4.1 Analytic benchmarks</h3>
+<p>Problems with closed-form solutions: Lamé thick cylinder, Kirsch plate-with-hole (Kt = 3), cantilever tip deflection, beam natural frequencies, Hertzian contact. Running these checks that the code/element reproduces known physics — fast, decisive sanity checks.</p>
+
+<h3>4.2 Standard benchmark suites</h3>
+<p><strong>NAFEMS</strong> benchmarks are the recognized standard set for FE verification (linear statics, dynamics, thermal, nonlinear) — designed to exercise specific capabilities with documented reference results. Knowing NAFEMS exists and is the go-to verification suite is worth stating.</p>
+
+<h3>4.3 The patch test (element verification)</h3>
+<div class="keyres">The <strong>patch test</strong>: impose a constant-strain field on an arbitrary distorted patch of elements via boundary nodal displacements; a correct element must reproduce the constant stress <em>exactly</em>. Passing certifies consistency (completeness + compatibility) and, with stability, implies convergence (FEA-core deep dive, Part 8). It's the canonical quick element-verification ritual.</p></div>
+
+<h3>4.4 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Design a verification suite for a new in-house FE element/solver.</summary><div class="qa-body">A tiered suite (FEA-core/V&V): (1) <strong>Unit/element</strong> — element stiffness vs analytic for simple cases; invariants (symmetry of K, correct rigid-body null space dimension, SPD after BCs, partition-of-unity of shape functions). (2) <strong>Patch tests</strong> — constant-strain reproduction on distorted patches for every element type (consistency). (3) <strong>Order-of-accuracy via MMS</strong> — confirm the observed convergence rate matches the formal order across element types and options (the strongest code-verification check, Part 2). (4) <strong>Analytic benchmarks</strong> — Lamé cylinder, Kirsch hole (Kt=3), cantilever deflection, beam frequencies, Hertz contact. (5) <strong>Standard benchmarks</strong> — NAFEMS problems for the relevant capability. (6) <strong>Regression suite</strong> — store reference results and run in CI on every commit so changes can't silently break verified behaviour (Part 8). (7) <strong>Solver tests</strong> — known-conditioning systems, many-RHS consistency, iterative-vs-direct agreement. Automate pass/fail with tolerances; cover the matrix of element/material/solver options. This tiered design — units → patch test → MMS order → analytic → NAFEMS → regression — is precisely what owning a verification function looks like, and answering at this level signals you could build and run a methods-team's V&V process.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Validation — comparing to reality</span></h2>
+<p>Once verified, does the model represent reality? Validation against experiment, done honestly.</p>
+
+<h3>5.1 The validation process</h3>
+<ul>
+  <li>Compare model predictions to <strong>experimental data</strong> for a quantity and condition the model is meant to predict.</li>
+  <li>Account for uncertainty on <em>both</em> sides — experimental measurement uncertainty and simulation numerical/parameter uncertainty. Agreement is meaningful only relative to these.</li>
+  <li>Use a defined <strong>validation metric</strong> (a quantified measure of model–data discrepancy), not a visual "looks close."</li>
+</ul>
+
+<h3>5.2 The calibration–validation trap</h3>
+<div class="warn"><b>CALIBRATION ≠ VALIDATION</b>Tuning model parameters to match data is <em>calibration</em>; testing the calibrated model against <em>independent</em> data it hasn't seen is <em>validation</em>. Matching the same data you calibrated on is circular and proves nothing about predictive capability — the simulation analog of ML data leakage / training on the test set (your grain-boundary project's grouped-split lesson). Keep validation data independent.</div>
+
+<h3>5.3 Validation scope &amp; the hierarchy</h3>
+<p>Validation is domain-specific: a model validated at one operating point/configuration isn't validated everywhere. A validation hierarchy builds confidence from simple (unit/coupon) tests up through subsystem to full-system, since full-system validation data is scarce/expensive. State the validated domain explicitly (modeling deep dive, validity domains).</p>
+
+<h3>5.4 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Why is calibrating a model to test data and then citing that same agreement as "validation" a methodological error?</summary><div class="qa-body">Because it's circular and tells you nothing about <em>predictive</em> capability. Calibration <em>adjusts</em> the model's free parameters to fit a dataset; of course the calibrated model then matches that dataset — you forced it to. That match demonstrates only that the model has enough flexibility to fit those points, not that it correctly captures the underlying physics or will predict <em>new</em> conditions. Validation must test the model against <strong>independent</strong> data it did not see during calibration — different operating points, configurations, or specimens — to genuinely probe predictive accuracy. Using the calibration data as the validation evidence is exactly analogous to evaluating a machine-learning model on its training set (data leakage / training on the test set) — it inflates apparent accuracy and hides over-fitting, which is precisely the grouped-train/test-split lesson from my ML grain-boundary project. The correct practice: partition data into calibration and validation sets (kept independent), calibrate on one, validate on the other, and report the validated domain. Recognizing calibration-vs-validation as the same error as ML leakage — and tying it to your own project — is a sharp, memorable answer that demonstrates cross-domain methodological maturity.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Uncertainty quantification</span></h2>
+<p>Real predictions have uncertainty; quantifying it is what turns a number into a defensible engineering statement.</p>
+
+<h3>6.1 Aleatory vs epistemic uncertainty</h3>
+<table>
+  <tr><th>Type</th><th>Source</th><th>Reducible?</th><th>Example</th></tr>
+  <tr><td>Aleatory</td><td>inherent randomness/variability</td><td>no — it's intrinsic</td><td>material property scatter, load variability</td></tr>
+  <tr><td>Epistemic</td><td>lack of knowledge</td><td>yes — by more data/better models</td><td>uncertain BC, model-form error, unknown parameter</td></tr>
+</table>
+<p>Distinguishing them guides action: reduce epistemic uncertainty (more tests, better model); design <em>around</em> aleatory uncertainty (margins, statistics).</p>
+
+<h3>6.2 The UQ toolkit</h3>
+<ul>
+  <li><strong>Sensitivity analysis:</strong> which inputs drive the output variance? (local derivatives or global/variance-based, e.g. Sobol indices.) Focus effort on the dominant inputs.</li>
+  <li><strong>Uncertainty propagation:</strong> push input distributions through the model (Monte Carlo, or cheaper surrogate/polynomial-chaos methods) to get the output distribution.</li>
+  <li><strong>Margins:</strong> design so that even at adverse parameter combinations the response stays safe (the engineering response to irreducible uncertainty).</li>
+</ul>
+
+<h3>6.3 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Distinguish aleatory and epistemic uncertainty in a fatigue-life prediction, and how each changes what you do.</summary><div class="qa-body"><strong>Aleatory</strong> (inherent, irreducible variability): material fatigue scatter (life varies by factors of 2–3 between nominally identical specimens), as-manufactured surface/geometry variation, and load-spectrum randomness. You can't eliminate these by knowing more — they're intrinsic — so you handle them statistically: use design curves at a conservative reliability level (e.g. −3σ / B-basis), apply scatter factors on life, and design margins to cover the spread. <strong>Epistemic</strong> (knowledge-limited, reducible): uncertain boundary conditions, model-form error (is the damage model right?), uncertain material parameters (C, m in Paris if poorly characterized), and unknown initial flaw size. You reduce these by acquiring information — more/better tests to pin down parameters, a higher-fidelity or validated model, better NDT to bound flaw size, sensitivity studies to see which uncertain input matters. <strong>Why the distinction drives action:</strong> for epistemic uncertainty the right move is to <em>investigate</em> (it's reducible) — run the test, refine the model, tighten the inspection; for aleatory it's to <em>bound and margin</em> (it's not reducible). Sensitivity analysis tells you which uncertainties (of either type) dominate the life variance so you spend effort where it pays. Separating "reduce it" from "design around it" is the practical payoff of the aleatory/epistemic split and shows mature uncertainty thinking in your home domain.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">The error-source hierarchy</span></h2>
+<p>Where prediction error actually comes from — and why engineers often fixate on the wrong source.</p>
+
+<h3>7.1 The sources</h3>
+<table>
+  <tr><th>Source</th><th>Type</th><th>Controlled by</th></tr>
+  <tr><td>Discretization (mesh/timestep)</td><td>numerical (verification)</td><td>refinement, convergence study</td></tr>
+  <tr><td>Round-off / conditioning</td><td>numerical</td><td>precision, scaling, conditioning (math deep dive)</td></tr>
+  <tr><td>Iterative/convergence tolerance</td><td>numerical</td><td>tighter tolerances, residual checks</td></tr>
+  <tr><td>Boundary conditions / loads</td><td>model (validation)</td><td>better idealization, sensitivity studies</td></tr>
+  <tr><td>Material model &amp; properties</td><td>model</td><td>better constitutive model, test data</td></tr>
+  <tr><td>Geometry idealization</td><td>model</td><td>as-built geometry, defeaturing judgment</td></tr>
+</table>
+
+<h3>7.2 The fixation trap</h3>
+<div class="keyres">In real analyses, the <strong>model</strong> idealizations — boundary conditions, material, loads, geometry — usually dominate total error, often far exceeding the discretization (mesh) error that engineers obsess over. Spending days refining a mesh to chase a 2% change while an idealized "fixed" support introduces a 20% error is polishing the wrong variable. Verify the numerics to "good enough," then attack the dominant (usually modeling) error.</div>
+
+<h3>7.3 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>An analyst spends a week refining a mesh to chase a 2% stress change but used a rigid "fixed" support where the real joint is flexible. Critique.</summary><div class="qa-body">The effort is mis-allocated against the error hierarchy. Mesh refinement reduces <em>discretization</em> error (a verification activity), but the dominant error here is almost certainly the <em>boundary-condition idealization</em> (a validation/modeling error): a rigid "fixed" support where the real joint flexes can change the stress by far more than 2% — potentially 10–30% — and often non-conservatively. So the analyst is driving down a small, already-acceptable error while a large, unexamined one sits in the model. Better sequence: (1) verify the numerics to "good enough" — establish mesh convergence to a tolerance the decision needs (a quick GCI), not perfection; (2) then attack the dominant uncertainty — bound the BC effect by running flexible vs rigid support (or a sub/super-model including the joint stiffness), and treat material/load idealizations similarly; (3) report the result with the dominant uncertainty quantified and conservatively bounded. The principle — verify numerics adequately, then spend effort where the error actually lives (usually BCs/material/loads) — is the verification-vs-validation discipline applied to effort allocation, and it's a hallmark of engineering judgment that methods/quality interviewers specifically look for.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Quality processes — configuration control, regression &amp; standards</span></h2>
+<p>The institutional side of trustworthy simulation: process, not just technique.</p>
+
+<h3>8.1 Configuration control</h3>
+<div class="keyres">A result is meaningless without knowing exactly what produced it. <strong>Configuration control</strong> means versioning and recording the inputs, model, software version, and settings, so any result is reproducible and traceable. (Your design-seat lesson: outputs are only as trustworthy as the control of their inputs.) Reproducibility — same versioned inputs → identical result — is foundational.</div>
+
+<h3>8.2 Regression testing</h3>
+<p>Store reference results for a battery of verification cases and re-run them automatically (CI) on every code/model change — so a change that breaks verified behaviour is caught immediately, not in production. Regression tests are how verification stays true over time as code evolves (Python/CS deep dives).</p>
+
+<h3>8.3 Standards &amp; documentation</h3>
+<ul>
+  <li><strong>ASME V&amp;V 10</strong> (computational solid mechanics) and <strong>V&amp;V 20</strong> (CFD) codify the verification/validation process — know they exist.</li>
+  <li>Documentation: an assumptions ledger, the verification basis, and the validity domain travel <em>with</em> the result, so a reviewer can audit it. Undocumented assumptions are hidden risk.</li>
+</ul>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>Why is configuration control essential, and how do regression tests keep a verified tool verified?</summary><div class="qa-body"><strong>Configuration control:</strong> a simulation result is only meaningful if you can say exactly what produced it — which input deck, mesh, material data, software version, and solver settings. Without that, results aren't reproducible (you can't regenerate them), aren't traceable (you can't audit what assumptions/inputs went in), and can't be defended for safety-relevant decisions; two "same" analyses can differ because of an unrecorded setting change. Configuration control — versioning inputs/model/software and recording settings — guarantees reproducibility (same versioned inputs → identical output) and auditability, which is the foundation of trust (it was my design-seat lesson that outputs are only as trustworthy as the control of their inputs). <strong>Regression tests:</strong> code and models evolve, and a change intended to fix or extend one thing can silently break verified behaviour elsewhere. By storing reference results for the verification suite (analytic benchmarks, MMS order checks, patch tests, NAFEMS cases) and re-running them automatically on every change (CI), any deviation from the verified reference is flagged immediately — so verification is maintained continuously rather than being a one-time event that decays. Together they make verification <em>durable</em>: configuration control ensures any result is reproducible and traceable; regression testing ensures the tool stays verified as it changes. This process side — not just the techniques — is what makes a methods deliverable trustworthy, and it's central to the methods-engineer/safety-culture role you're targeting.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Auditability &amp; trust — your candidacy thesis</span></h2>
+<p>What makes a tool or result trustworthy enough for others to bet safety-relevant decisions on it. This is the heart of your methods-engineer positioning.</p>
+
+<h3>9.1 The ingredients of a trustworthy tool</h3>
+<div class="keyres">Trust = <strong>verification basis</strong> (documented, automated, regression-guarded) + <strong>configuration control</strong> (versioned, reproducible inputs) + <strong>transparent assumptions</strong> (surfaced in outputs, with the validity domain) + <strong>validity-domain enforcement</strong> (the tool flags/refuses out-of-domain use) + <strong>auditability</strong> (a reviewer can trace any number to its source) + <strong>conservative failure modes</strong> (fails loud, never silently wrong) + <strong>honest scope</strong> (states what it does NOT certify).</div>
+
+<h3>9.2 Why this is your thesis</h3>
+<p>The whole portfolio points here: you've <em>implemented method</em> (the UMAT), <em>built methodology</em> (NDS scaling), and lived the <em>analyst's trust relationship</em> with tools (which approximations bite, what gets trusted and why). A methods engineer who builds tools others trust must understand verification, configuration control, transparency, and honest scope — and bring the analyst's perspective of how a tool fails its user in production. That fusion is the rare, hard-to-hire profile you offer.</p>
+
+<h3>9.3 The integrity stance</h3>
+<p>You don't sign off on what you can't substantiate. You state residual uncertainty, propose the verification/margin to close it, bound conservatively while it's open, and escalate honestly. This is the non-negotiable safety-culture answer (behavioral bank, B22) — there is one right answer, and it's this.</p>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>You must build a tool other engineers will trust with safety-relevant analyses. What makes it trustworthy?</summary><div class="qa-body">A trustworthy tool has: (1) a documented, automated <strong>verification basis</strong> — analytic/MMS/patch-test/NAFEMS cases run as regression tests in CI, so it's provably solving the equations right and stays that way as it changes; (2) <strong>configuration control</strong> of inputs — outputs are meaningless without versioned, reproducible inputs (my design-seat lesson), so the tool records exactly what produced each result; (3) <strong>transparent assumptions</strong> — idealizations and the <strong>validity domain</strong> are surfaced in the outputs (an assumptions ledger), not buried; (4) <strong>validity-domain enforcement</strong> — the tool flags or refuses out-of-domain use rather than silently extrapolating; (5) <strong>reproducibility</strong> — same versioned inputs and tool version yield identical results; (6) <strong>auditability</strong> — a reviewer can trace any number back to its inputs and method; (7) <strong>conservative failure modes</strong> — it fails loudly (errors, NaN guards, refusal) and never returns a plausible-but-wrong number silently; (8) <strong>honest scope</strong> — it documents what it does <em>not</em> cover or certify. Underlying all of it is the integrity stance: don't certify what you can't substantiate; state and bound residual uncertainty. Trust is engineered through verification + configuration control + transparency + honest scope — not asserted. This is the thesis of my whole candidacy: I bridge the methods-builder and analyst-user perspectives, so I build tools that earn trust because I understand both how to verify them and how they fail their users. Delivering this confidently ties the entire portal together.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis — V&amp;V as the thread through everything</span></h2>
+<p>V&amp;V is not a separate topic; it's the discipline that makes every other module's output trustworthy. Close the portal here.</p>
+
+<h3>10.1 The V&amp;V map</h3>
+<div class="diagram"><pre>
+ MATHEMATICAL MODEL (modeling deep dive — validity domain stated)
+        │
+ CODE VERIFICATION ── MMS + order-of-accuracy (Part 2)
+        │   "solving the equations right"
+ SOLUTION VERIFICATION ── mesh convergence + GCI (Part 3)
+        │   numerical error quantified
+ VALIDATION ── vs independent experiment, calibration≠validation (Part 5)
+        │   "solving the right equations"
+ UNCERTAINTY QUANTIFICATION ── aleatory vs epistemic, margins (Part 6)
+        │
+ QUALITY PROCESS ── config control, regression, standards (Part 8)
+        │
+ TRUSTWORTHY, AUDITABLE RESULT (Part 9) ──► safe engineering decision
+</pre><div class="cap">FIG DD11 — V&V FROM MODEL TO TRUSTWORTHY DECISION.</div></div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Trace how V&amp;V connects every module in this portal.</summary><div class="qa-body">V&V is the thread that makes each module's output trustworthy. <strong>Math/numerical</strong> — conditioning and residual-vs-error tell you when a "converged" solve is actually accurate (verification of the linear solve); floating-point discipline prevents silent corruption. <strong>FEA core</strong> — the patch test and a priori convergence rates are the verification basis for elements; the order-of-accuracy check (MMS) catches element bugs. <strong>Nonlinear FEA</strong> — "converged ≠ correct," energy-ratio checks, and contour-independence of J are verification of nonlinear/fracture results. <strong>Geometry/meshing</strong> — mesh quality and convergence studies verify the discretization; clean geometry is a precondition. <strong>Modeling</strong> — validity domains and fidelity choices are the modeling assumptions that <em>validation</em> tests, and calibration≠validation mirrors ML leakage. <strong>Python/CS</strong> — pytest, regression suites, and configuration control are how verification is implemented and kept durable. <strong>Structures</strong> — verifying SIF extraction against handbooks and validating fatigue/fracture against coupon tests. Every module produces numbers; V&V is what entitles you to trust and act on them. Presenting V&V as the connective discipline — not a side topic — and showing it threads through all ten other modules demonstrates the integrated, methods-engineer worldview that is the entire point of this preparation.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>Give the most intellectually honest statement you can about the limits of simulation, framed through V&amp;V.</summary><div class="qa-body">Simulation solves the <em>model</em> you give it, never reality directly — so it is only as good as its weakest idealization, which is usually the boundary conditions, material model, or loads, not the numerics engineers fixate on (Part 7). Verification ("solving the equations right") and validation ("solving the right equations") are distinct problems, both required: a perfectly verified, mesh-converged solve can be precisely wrong if the model is wrong, and agreement with one test can be coincidence (cancelling errors) or circular (calibration mistaken for validation). Some quantities — singular stresses at sharp corners — have no convergent "true" simulated value at all and must be reframed (fracture mechanics, nominal+Kt). Every prediction carries uncertainty, aleatory (irreducible — design margins) and epistemic (reducible — get more data), and an honest result states its validity domain and bounds its residual uncertainty rather than presenting false precision. The mature stance is therefore humble and disciplined: verify the numerics, validate the model against independent data within a stated domain, quantify and bound uncertainty, control the configuration so results are reproducible and auditable, and never certify beyond what you can substantiate. Knowing what a simulation result <em>means</em> — and what it cannot tell you — is exactly why methods engineers who understand V&V, not just the software, are valuable. Saying this fluently is the strongest possible closing note for the whole portal.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-11 — AND ALL ELEVEN DEEP DIVES</b>If you can state verification vs validation crisply, explain MMS and order-of-accuracy, run a GCI convergence study, spot the calibration-vs-validation trap, separate aleatory from epistemic uncertainty, and articulate what makes a tool trustworthy, you own the discipline that ties the whole portal together — and the methods-engineer/safety-culture positioning that is your candidacy's core. Return to the <a href="index.html">dashboard</a> to review your study plan, or revisit any deep dive. Quick-reference summary: <a href="mod-vv.html">MOD-11</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

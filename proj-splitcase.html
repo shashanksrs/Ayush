@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PW1500G Split-Case FEA — Project Deep-Dive</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">PROJECT<b>PRJ-01</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — your flagship story</b></div>
+    <div class="tb-cell">ASSET<b>PW1500G HPC split-case</b></div>
+    <div class="tb-cell">REHEARSE<b>Wk 2 (start) · Wk 11 (master)</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Project deep-dive</span>
+    <h1>PW1500G HPC split-case nonlinear FEA</h1>
+    <p>Your richest project: nonlinear submodelling with frictional contact and plasticity across multiple certification-grade load cases. Every interviewer will pull this thread — this page makes sure it never unravels.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="story"><span class="secno">§1</span><span class="sec-title">The 60-second version (memorize verbatim-ish)</span></h2>
+<blockquote>"I owned nonlinear stress analysis of the PW1500G high-pressure-compressor split case. The case is axially split, so the flange and its bolted joints break axisymmetry and create the critical stress concentrations. I built submodels from the global engine model — cut-boundary displacements onto refined local models — with frictional contact at the interfaces, including a valve interface near the NAI region, and elastic-plastic material response. I cleared the structure across HCF, windmilling, manoeuvre, and HLSD load cases, debugged the contact/plasticity convergence issues that came with them, and documented margins through our standard verification and review process."</blockquote>
+<p>Then stop. Let them choose the thread — every follow-up lands on a section below.</p>
+
+<h2 id="infer"><span class="secno">§2</span><span class="sec-title">What interviewers infer from this project (and will test)</span></h2>
+<ul>
+  <li><strong>Claimed:</strong> nonlinear FEA competence → they test contact enforcement choices, plasticity convergence, submodelling validity (all in <a href="mod-fea-advanced.html">MOD-04</a> / <a href="mod-fea-core.html">MOD-03</a>).</li>
+  <li><strong>Claimed:</strong> multiple load cases → they test whether you understand each case's physics, not just its name (§3 below).</li>
+  <li><strong>Claimed:</strong> production environment → they test V&amp;V culture, review discipline, and your honest scope (what was procedure vs your judgment).</li>
+</ul>
+
+<h2 id="anatomy"><span class="secno">§3</span><span class="sec-title">Technical anatomy — own every box</span></h2>
+<h3>Why a split case is interesting at all</h3>
+<ul>
+  <li>Pressure + thermal gradients on a shell want axisymmetric hoop response; the axial split flange interrupts the hoop path — load detours through the flange and bolts ⇒ local bending, contact pressure variation, stress concentrations at bolt holes and flange fillets. One sentence: <em>"the flange converts a membrane problem into a contact-and-bending problem."</em></li>
+  <li>Bolted joints: preload sequence matters (plasticity + friction = path dependence — <a href="mod-fea-advanced.html">MOD-04 basic Q</a>); gapping/separation margins; thermal mismatch across the joint through the mission.</li>
+</ul>
+<h3>The load cases — know each one's physics</h3>
+<table>
+  <tr><th>Case</th><th>Physics</th><th>Analysis character</th></tr>
+  <tr><td>HCF</td><td>Vibratory response on top of steady mission stress</td><td>Modal/forced response; alternating vs mean on a Haigh diagram (<a href="mod-structures.html">MOD-10 §2</a>)</td></tr>
+  <tr><td>Windmilling</td><td>Unbalanced rotation after engine shutdown in flight — sustained low-frequency rotating loads</td><td>Quasi-static treatment, defended via timescale separation (<a href="mod-fea-advanced.html">MOD-04 expert Q</a>)</td></tr>
+  <tr><td>Manoeuvre</td><td>Flight-envelope inertia/gyroscopic loads through mounts</td><td>Static load sets, combination logic with pressure/thermal</td></tr>
+  <tr><td>HLSD</td><td>High-load shaft-departure-type extreme events</td><td>Rare/ultimate-class loads: plasticity expected, margin philosophy differs (stability/containment vs fatigue)</td></tr>
+</table>
+<h3>The modeling decisions you must be able to defend</h3>
+<ul>
+  <li><strong>Submodelling:</strong> cut-boundary placement (St. Venant distance from flange detail), verification that cut stresses match global model, what's interpolated (displacements; temperatures mapped separately). <em>Hard follow-up:</em> "what if the local plasticity is large enough to change global load paths?" — answer: check force/stiffness perturbation, iterate or enlarge submodel; know that submodelling assumes local detail doesn't alter global response.</li>
+  <li><strong>Contact:</strong> augmented Lagrange (default) at flange faces; friction coefficient source (spec/test-based, sensitivity-checked); penetration checked vs contact zone scale; symmetric vs asymmetric pairs; the NAI valve interface as the convergence troublemaker (status chatter → stabilization used and energy-audited).</li>
+  <li><strong>Plasticity:</strong> bilinear/multilinear isotropic hardening from approved curves at temperature; where plasticity localized (bolt-hole edges, fillets); shakedown reasoning for cyclic acceptability.</li>
+  <li><strong>Mesh:</strong> hex-dominant in flange fillets and bolt bosses per quality spec; TET10 transitions; convergence study at the governing hotspot (be ready to state observed behavior in Richardson language — <a href="mod-vv.html">MOD-11 §2</a>).</li>
+</ul>
+
+<h2 id="follow"><span class="secno">§4</span><span class="sec-title">Likely follow-ups (rehearse aloud)</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl i">Q</span>"Why nonlinear at all? Couldn't you superpose linear cases?"</summary><div class="qa-body">Three independent reasons: contact status (flange faces open/close and slip — the structure's stiffness depends on the load), plasticity (path-dependent, no superposition), and load-sequence physics (preload first, then thermal, then mechanical — the order changes the answer). Superposition fails for all three. Linear screening models still earned their keep for ranking cases cheaply — the model-ladder discipline (<a href="mod-modeling.html">MOD-07 Q</a>).</div></details>
+<details class="qa"><summary><span class="lvl i">Q</span>"How did you verify the submodel boundary was far enough?"</summary><div class="qa-body">Compared stress/displacement fields at and near the cut between global and submodel — agreement there means the local detail isn't perturbing the imported boundary solution; also checked the plastic zone and contact-status changes stayed well inside the cut. If either had approached the boundary, enlarge and repeat. The principle is St. Venant plus a convergence mindset applied to domain size, not just mesh size.</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"Your contact solve wouldn't converge. Tell me about the worst case and exactly what you did."</summary><div class="qa-body">Tell it as a story with a diagnosis tree (this is your lived material): identified WHICH norm failed and WHERE (contact chattering at the valve interface near first slip); actions in escalation order — smaller substeps through the transition, adjusted initial contact (close gaps/adjust-to-touch so step 1 wasn't a rigid-body throw), stabilization damping with an explicit energy audit afterwards, friction ramping as a continuation strategy, and unsymmetric Newton when friction destroyed symmetry. Close with the V&amp;V move: confirmed the converged state was stabilization-free at final load. Maps to <a href="mod-fea-advanced.html">MOD-04 §3/§7</a>.</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"What governs margin at the flange — and how confident are you in the friction coefficient?"</summary><div class="qa-body">State the governing quantity per case (e.g., LCF life at bolt-hole hotspot vs separation/slip margins vs HCF alternating stress) — showing you know <em>which number ruled</em> proves ownership. Friction: sourced from approved data; then the honest engineering answer — ran sensitivity (bounding μ values), confirmed the governing margin's robustness, documented the range. "I treat friction as a banded input, not a constant" is the senior answer.</div></details>
+<details class="qa"><summary><span class="lvl x">Q</span>"If you rebuilt this as a methods engineer, what would you automate or improve?"</summary><div class="qa-body">Your bridge-to-target-role answer — prepare it richly: (1) scripted submodel pipeline (cut-boundary extraction, mapping, checks auto-reported) in Python; (2) automated contact-health report (penetration, chatter counts, stabilization energy ratios) after every solve; (3) parametric flange/bolt geometry for design loops; (4) regression suite of benchmark cases protecting the workflow across solver versions (<a href="mod-vv.html">MOD-11 §3</a>); (5) convergence-study automation with GCI reporting. This converts the project from "analysis I did" into "methods I'm ready to build."</div></details>
+
+<h2 id="ownership"><span class="secno">§5</span><span class="sec-title">Ownership-verification questions (answer without hedging)</span></h2>
+<ul>
+  <li>Which element formulations, exactly, and why? (Have the honest answer ready — including "team-standard practice" where true, plus the theory you now know from <a href="mod-fea-core.html">MOD-03 §5</a>.)</li>
+  <li>Roughly how many DOFs, solver used (sparse direct vs PCG — and now you can say <em>why</em>, <a href="mod-numerical.html">MOD-02 §5</a>), wall-clock times, hardware.</li>
+  <li>One number you remember: peak stress location and rough magnitude vs allowable; bolt preload class; mission temperature range. Interviewers probe for ONE concrete recalled number as an authenticity check — choose your shareable, non-proprietary ones in advance.</li>
+  <li>What was YOUR judgment vs prescribed procedure? Prepare two honest examples of each.</li>
+</ul>
+
+<h2 id="improve"><span class="secno">§6</span><span class="sec-title">Tradeoffs made &amp; what you'd do differently</span></h2>
+<ul>
+  <li>Quasi-static treatment of fundamentally dynamic cases (windmilling) — defendable but own its boundary (<a href="mod-fea-advanced.html">MOD-04 expert Q</a>).</li>
+  <li>Submodel scope vs full-fidelity global nonlinear model — compute economics; today you'd quantify the choice with solver-cost arithmetic (<a href="mod-numerical.html">MOD-02 expert Q</a>).</li>
+  <li>Improvements list: friction sensitivity automated, bolt preload scatter as a distribution not a point, mesh-convergence formalized with GCI, post-processing scripted end-to-end.</li>
+</ul>
+<div class="saydont"><div class="say"><b>SAY</b>"The flange converts a membrane problem into a contact-and-bending problem — that's why everything interesting happens there."</div><div class="dont"><b>DON'T</b>Reveal proprietary allowables, exact margins, or P&amp;W-internal procedure names beyond generic descriptions. Prepare sanitized numbers in advance so honesty never collides with confidentiality mid-interview.</div></div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

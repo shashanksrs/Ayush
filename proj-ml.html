@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML Grain-Boundary Project — Project Deep-Dive</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">PROJECT<b>PRJ-06</b></div>
+    <div class="tb-cell">PRIORITY<b>Medium — supporting evidence, not a pillar</b></div>
+    <div class="tb-cell">ASSET<b>ML for grain-boundary embrittlement</b></div>
+    <div class="tb-cell">RISK<b>Oversell → instant credibility damage</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Project deep-dive</span>
+    <h1>ML grain-boundary embrittlement</h1>
+    <p>This project's job in your story is narrow but real: it shows you can frame a physics problem as a data problem and run a disciplined pipeline. It is NOT a claim to be an ML engineer. Pitched at the right altitude, it adds breadth; pitched too high, one question about loss functions sinks it.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="story"><span class="secno">§1</span><span class="sec-title">The 45-second version (note: shorter than other projects — deliberately)</span></h2>
+<blockquote>"As a side project I built an ML model to predict grain-boundary embrittlement susceptibility: assembled a dataset of grain-boundary descriptors and embrittling-element features, trained and cross-validated standard scikit-learn models, and compared feature importances against the known segregation physics as a sanity check. The honest takeaway was as much about the workflow — leakage-safe splits, validation discipline, knowing what the model can't tell you — as about the predictions. It connects, for me, to the broader surrogate-modeling theme: where physics is expensive or incomplete, a validated data-driven layer can guide where to spend the expensive analysis."</blockquote>
+<p>Calibrate every clause to what you actually did. If a clause overstates, delete it — this page's framing works at any honest scope.</p>
+
+<h2 id="anatomy"><span class="secno">§2</span><span class="sec-title">Technical anatomy — the depth you must hold (and no more)</span></h2>
+<ul>
+  <li><strong>Problem framing:</strong> what was the target variable (embrittlement energy / susceptibility class?), what were the features (boundary character/misorientation descriptors, element properties — electronegativity, atomic size, cohesive energy?), where did data come from (literature/DFT datasets?). Whatever your honest answers, rehearse them — "what exactly was X?" is always the first follow-up.</li>
+  <li><strong>Pipeline vocabulary you must own:</strong> train/validation/test split (and <em>why</em>: generalization estimate must come from unseen data), cross-validation (k-fold; when it's needed: small datasets — yours), data leakage (the killer: normalizing before splitting, duplicate near-identical entries across splits — grain-boundary datasets are notorious for correlated entries; if you handled grouped splits, say so proudly; if not, name it as the known weakness), overfitting vs underfitting (model capacity vs data), feature scaling (needed for distance/gradient-based models, not for trees).</li>
+  <li><strong>Models at your level:</strong> linear/ridge regression (baseline ALWAYS — say "I baseline with linear models before anything fancy"; it's the mark of discipline), random forests / gradient boosting (why they win on small tabular scientific data: nonlinearity without heavy tuning, built-in feature importance), maybe an MLP attempt. Know one-sentence mechanics of random forest: bagged decision trees, variance reduction by averaging, feature subsampling decorrelates trees.</li>
+  <li><strong>Evaluation:</strong> which metric and why (RMSE/MAE for regression; accuracy/F1 and class imbalance awareness for classification), how good was good (vs the spread of the data — R² in context), and the physics sanity check: did feature importances align with known embrittlement drivers? That cross-check is your most "engineer doing ML" move — lead with it.</li>
+  <li><strong>The connecting tissue (rehearse this paragraph):</strong> this project + the <a href="proj-nds.html">NDS scaling approach</a> are the same idea at two fidelities — surrogate models with validation discipline. The NDS work had physics-given structure and few anchors; the ML project had learned structure and needed more data. Articulating that spectrum (physics-constrained → physics-informed → black-box) shows methods maturity far beyond the project itself, and links to POD/ROM in <a href="mod-modeling.html">MOD-07 §4</a>.</li>
+</ul>
+
+<h2 id="follow"><span class="secno">§3</span><span class="sec-title">Likely follow-ups &amp; honest-depth scripts</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl b">Q</span>"Why machine learning for this problem at all?"</summary><div class="qa-body">Because the first-principles route (DFT segregation energies per boundary/element pair) is expensive and the combinatorial space (boundary characters × elements) is large — exactly the regime where a surrogate trained on available high-fidelity points can rank and screen candidates, focusing expensive computation where it matters. Then the discipline clause: "the model screens; it doesn't certify — anything it flags goes back to physics for confirmation." That sentence alone separates you from ML-hype candidates.</div></details>
+<details class="qa"><summary><span class="lvl i">Q</span>"How did you validate the model, and what was your biggest validity concern?"</summary><div class="qa-body">Validation: held-out test set + k-fold cross-validation given the small dataset; report the metric honestly. Biggest concern — name it yourself before they do: correlated data (similar boundaries/elements appearing across splits inflates apparent accuracy — grouped/leave-one-element-out splits are the honest test, and performance always drops there) and domain shift (the model is only trustworthy inside the chemistry/boundary space it saw — interpolation, not extrapolation; same rule as my NDS scaling limits). Framing your ML caveats with the same vocabulary as your engineering limits work is the move that makes this project land.</div></details>
+<details class="qa"><summary><span class="lvl i">Q</span>"Explain overfitting like I'm a stress engineer."</summary><div class="qa-body">Fitting a 9th-order polynomial through 10 fatigue test points: residuals are zero, predictions between points are garbage — the model memorized scatter instead of learning the trend. Detection: performance gap between training and held-out data. Cures: simpler model (lower capacity), more data, regularization (penalize wiggle — ridge = a stiffness on coefficients), early stopping. The fatigue-curve analogy lands perfectly in your domain and proves the concept is yours, not memorized.</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"Would a neural network have done better? Why or why not?"</summary><div class="qa-body">Almost certainly not here: small tabular scientific datasets (10²–10³ rows) are gradient-boosting/random-forest territory — NNs need more data to beat them and add tuning burden (architecture, learning rate, regularization) without feature-importance interpretability. NNs win at scale and on raw/structured inputs (images, fields, sequences). If pushed deeper into NN internals than you can go: "I haven't trained deep networks beyond toy examples — my focus was disciplined classical ML on small scientific data, which is what the problem needed." Clean boundary, zero bluff.</div></details>
+<details class="qa"><summary><span class="lvl x">Q</span>"How would you take this from a side project to something an engineering org could rely on?"</summary><div class="qa-body">Answer as a methods engineer — it's the same checklist as any tool qualification (<a href="mod-vv.html">MOD-11</a>): (1) data governance — provenance, versioned datasets, documented inclusion criteria; (2) honest validation protocol — grouped splits, uncertainty quantification (prediction intervals, ensemble spread), defined applicability domain with automatic in/out-of-domain flagging; (3) physics cross-checks as regression tests (known trends must reproduce); (4) deployment discipline — versioned model artifacts, monitoring against new high-fidelity results, retraining triggers; (5) clear contract: screening tool, not certification basis. Delivering tool-qualification thinking about an ML model is rare and memorable — it fuses your two worlds.</div></details>
+
+<h2 id="ownership"><span class="secno">§4</span><span class="sec-title">Ownership checks &amp; framing rules</span></h2>
+<ul>
+  <li>Have ready: dataset size (rows/features, roughly), best model + metric value, one feature the model ranked highly and its physical interpretation, one thing that didn't work.</li>
+  <li>Time budget in interviews: ≤90 seconds unprompted. Let THEM extend it. This project supports the surrogate-modeling theme; it should never headline.</li>
+</ul>
+<div class="saydont"><div class="say"><b>SAY</b>"I treat ML models the way I treat scaling laws: valid inside their anchored domain, with documented checks — and screening, not certifying."</div><div class="dont"><b>DON'T</b>Put "Machine Learning" as a top-3 CV skill, claim deep-learning experience, or use the word "AI" loosely in a room of numerical analysts — precision of claims IS the impression.</div></div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

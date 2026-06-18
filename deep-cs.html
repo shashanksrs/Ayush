@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programming &amp; CS Basics — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-09 · from MOD-09</b></div>
+    <div class="tb-cell">PRIORITY<b>High</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~12–14 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Programming &amp; CS basics — deep dive</h1>
+    <p>The computer-science foundations a computational/methods engineer needs: complexity, data structures, memory, C++ literacy, software engineering, and parallelism — enough to reason about performance, pass a CS-flavored screen, and work in a C++/Python codebase. Complements the <a href="deep-python.html">Python deep dive</a> (DD-08). Study only this for CS-basics depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>You don't need to be a software engineer — you need to <em>reason about</em> complexity, memory, and structure, and be literate in the C++/Python division of a real solver. Parts 2 (Big-O), 6 (memory), and 7 (C++ literacy) are the highest-yield for interviews; Part 8 (MVC) maps onto your thermal-mapping GUI architecture.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">Computational thinking &amp; correctness</span></h2>
+<p>Programming is precise problem decomposition. The engineering version emphasizes correctness and verifiability over cleverness.</p>
+
+<h3>1.1 Algorithm = precise recipe</h3>
+<p>An algorithm is a finite, unambiguous sequence of steps transforming input to output. Key properties: correctness (does it produce the right answer for all valid inputs?), termination (does it finish?), and efficiency (time/space — Part 2). For engineering code, <strong>verifiable correctness</strong> dominates — a fast wrong answer is worse than useless (V&amp;V deep dive).</p>
+
+<h3>1.2 Decomposition &amp; abstraction</h3>
+<ul>
+  <li>Break a problem into small, testable functions with clear contracts (inputs, outputs, assumptions/units).</li>
+  <li>Abstract behind interfaces so implementations can change without breaking callers (e.g. swap a direct solver for an iterative one behind <code>solve(K, f)</code>).</li>
+  <li>Invariants: state what must always be true (K symmetric, det J &gt; 0) and assert it — bugs surface early.</li>
+</ul>
+
+<h3>1.3 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>Why is "verifiable correctness" weighted more heavily in engineering code than in typical software?</summary><div class="qa-body">Because the failure mode is different and more dangerous. In typical software a bug often crashes or visibly misbehaves, so it's caught. In numerical engineering code a bug usually produces a <em>plausible but wrong number</em> — a stress that looks reasonable but is 20% low — which flows silently into a design decision with safety consequences. There's frequently no "obviously wrong" signal. So engineering code must be built for verification: small pure functions with known-answer tests (analytic cases, invariants like symmetry/partition-of-unity, convergence-rate checks), assertions of invariants, configuration control of inputs, and regression suites (V&V and Python deep dives). Cleverness that obscures correctness is a liability; transparent, testable code that a reviewer can audit is the goal. This priority — correctness and auditability over elegance — is exactly the methods-engineer/safety-culture value, and stating it signals you understand why software discipline matters in this domain.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Algorithmic complexity (Big-O)</span></h2>
+<p>The single most-tested CS concept. You must estimate the time/space scaling of an approach and know where it breaks.</p>
+
+<h3>2.1 Big-O notation</h3>
+<div class="keyres def">Big-O describes how runtime (or memory) grows with input size n, keeping the dominant term and dropping constants: O(1) constant, O(log n) logarithmic, O(n) linear, O(n log n), O(n²) quadratic, O(2ⁿ) exponential. It tells you how an algorithm <em>scales</em>, which dominates real cost as n grows.</div>
+
+<h3>2.2 Why it matters in computational engineering</h3>
+<table>
+  <tr><th>Operation</th><th>Complexity</th><th>Consequence</th></tr>
+  <tr><td>Dense direct solve (LU)</td><td>O(n³)</td><td>infeasible for large 3D — switch to iterative (numerical deep dive)</td></tr>
+  <tr><td>Sparse direct (3D, good ordering)</td><td>~O(n²) work, O(n^{4/3}) memory</td><td>memory wall at tens of millions of DOF</td></tr>
+  <tr><td>Iterative CG + AMG</td><td>~O(n) per solve</td><td>scales to huge 3D models</td></tr>
+  <tr><td>All-pairs interference</td><td>O(n²)</td><td>infeasible — use BVH broad phase O(n log n) (geometry deep dive)</td></tr>
+  <tr><td>kd-tree nearest neighbor</td><td>O(log n) avg</td><td>fast point location in meshing</td></tr>
+</table>
+
+<h3>2.3 The key skill: estimate and improve</h3>
+<p>In an interview, state the complexity of your approach and where a better algorithm or data structure improves it. "This nested loop is O(n²); using a hash map / spatial tree makes it O(n) / O(n log n)" is the move. A better big-O beats any constant-factor micro-optimization at scale (Python deep dive, performance ladder).</p>
+
+<h3>2.4 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>Estimate the complexity of assembling and solving an FE model, and identify the bottleneck as the model grows.</summary><div class="qa-body"><strong>Assembly</strong> is O(n_elem) — you loop over elements, each contributing a fixed-size local matrix scatter-added into the sparse global matrix; with a good sparse format this is linear in the number of elements (≈ linear in DOFs n). <strong>Solve</strong> is the bottleneck and depends on method: a dense direct solve is O(n³) (infeasible beyond small n); a sparse direct solve with fill-reducing ordering is ~O(n²) work and O(n^{4/3}) memory for 3D (the memory becomes the wall at tens of millions of DOF); an iterative CG solve is ~O(n × iterations), and with a good preconditioner (AMG) iterations are nearly constant, giving ~O(n). So as the model grows, the solve dominates assembly, and within the solve the crossover is from direct (robust but super-linear, memory-bound) to iterative (linear memory, preconditioner-dependent). The senior point: assembly is cheap and linear; the solve's complexity (and the direct→iterative crossover) governs feasibility at scale — exactly the reasoning in the numerical deep dive. Being able to give these scalings and name the bottleneck is the high-value answer.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Data structures</span></h2>
+<p>The right data structure turns an O(n²) problem into O(n log n). Know the core set and their trade-offs cold.</p>
+
+<h3>3.1 The core set</h3>
+<table>
+  <tr><th>Structure</th><th>Access / search / insert</th><th>Use in engineering</th></tr>
+  <tr><td>Array / contiguous</td><td>O(1) index; O(n) search; cache-friendly</td><td>NumPy arrays, matrices, mesh node coords</td></tr>
+  <tr><td>Linked list</td><td>O(n) access; O(1) insert at known node</td><td>rare in numerics (poor cache locality)</td></tr>
+  <tr><td>Hash map / dict</td><td>O(1) avg lookup/insert</td><td>node→DOF maps, connectivity, deduplication</td></tr>
+  <tr><td>Tree (BST/balanced)</td><td>O(log n) search/insert</td><td>sorted queries, kd-tree (geometry)</td></tr>
+  <tr><td>Graph</td><td>varies</td><td>mesh connectivity, sparsity pattern, partitioning</td></tr>
+  <tr><td>Sparse matrix (CSR/COO)</td><td>compact storage of mostly-zero</td><td>FE stiffness (numerical/Python deep dives)</td></tr>
+</table>
+
+<h3>3.2 The FE-relevant ones</h3>
+<ul>
+  <li><strong>Sparse matrix formats:</strong> COO (triplets — easy assembly, sums duplicates) → CSR (compressed rows — fast mat-vec for solvers). The Python deep dive showed the assembly pattern.</li>
+  <li><strong>Hash maps</strong> for mesh bookkeeping: mapping (node,dof)→equation number, merging coincident nodes, building connectivity.</li>
+  <li><strong>Graphs</strong> for the matrix sparsity pattern and for mesh partitioning (domain decomposition, Part 9) — the mesh <em>is</em> a graph.</li>
+</ul>
+
+<h3>3.3 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>You must merge coincident nodes in a mesh (nodes at the same location should become one). Naive is O(n²). Make it fast.</summary><div class="qa-body">Naive all-pairs distance comparison is O(n²) — infeasible for millions of nodes. Two fast approaches: (1) <strong>Spatial hashing</strong> — quantize coordinates into a grid by rounding to a tolerance-sized cell, use a hash map from cell key → node list, and only compare nodes within the same (and adjacent) cells; near-coincident nodes land in the same bucket, giving ~O(n) average. (2) <strong>kd-tree / spatial sort</strong> — build a kd-tree (geometry deep dive) and query each node's neighbors within tolerance in O(log n), total O(n log n). Either replaces the O(n²) scan with a near-linear one by using a spatial data structure so you only compare nearby candidates. Watch the tolerance: too large merges distinct nodes, too small misses true duplicates (round-off, geometry deep dive on tolerances). This is a concrete demonstration of "right data structure changes the complexity class," and merging coincident nodes is a real meshing/stitching operation, tying CS to your mesh work.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Sorting, searching &amp; recursion</span></h2>
+<p>The classic building blocks — know their complexity and the divide-and-conquer pattern behind much of numerics and geometry.</p>
+
+<h3>4.1 Sorting &amp; searching essentials</h3>
+<ul>
+  <li>Good general sorts are O(n log n) (mergesort, quicksort average, heapsort); know that O(n log n) is the comparison-sort lower bound. Use the library sort; know its complexity.</li>
+  <li><strong>Binary search</strong> on sorted data is O(log n) — the reason sorted structures and trees are fast (and how you locate a knot span in B-spline evaluation, geometry deep dive).</li>
+</ul>
+
+<h3>4.2 Recursion &amp; divide-and-conquer</h3>
+<div class="keyres">Divide-and-conquer splits a problem into smaller subproblems, solves recursively, and combines — giving O(n log n) patterns. It underlies mergesort, the FFT, nested dissection (matrix ordering, numerical deep dive), Bézier subdivision and BVH/kd-tree construction (geometry deep dive), and Delaunay divide-and-conquer (meshing deep dive). Recognizing the pattern connects disparate algorithms.</div>
+
+<h3>4.3 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Where does divide-and-conquer show up in computational mechanics, and why does it often give O(n log n)?</summary><div class="qa-body">It recurs throughout: <strong>nested dissection</strong> ordering for sparse direct solvers (recursively split the mesh by separators to minimize fill — numerical deep dive); the <strong>FFT</strong> (O(n log n) instead of O(n²) for spectral methods/signal processing); <strong>Bézier/B-spline subdivision</strong> for tessellation and curve intersection (recursively split until flat — geometry deep dive); <strong>BVH and kd-tree</strong> construction and queries (recursively partition space — geometry deep dive); and <strong>Delaunay</strong> divide-and-conquer construction (meshing deep dive). It often yields O(n log n) because the work splits into two (or more) subproblems of half the size with linear combine work: the recurrence T(n)=2T(n/2)+O(n) solves to O(n log n) (the log n comes from the ~log n levels of halving, each doing O(n) total work). Recognizing that one algorithmic pattern underlies solver ordering, geometry, and meshing — and why the recurrence gives n log n — shows the kind of cross-cutting CS understanding that distinguishes a computational engineer from a tool user.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">The memory model &amp; cache</span></h2>
+<p>Why C++ numerical cores are fast and Python loops are slow comes down to memory. This is high-yield and under-known by analysts.</p>
+
+<h3>5.1 Stack vs heap</h3>
+<ul>
+  <li><strong>Stack:</strong> automatic, fast, small; local variables, function calls (LIFO). Freed automatically on scope exit.</li>
+  <li><strong>Heap:</strong> dynamically allocated (large arrays, objects), flexible but slower to allocate and must be freed (manually in C, by RAII/smart pointers in C++, by garbage collection in Python).</li>
+</ul>
+
+<h3>5.2 Cache locality — the performance key</h3>
+<div class="keyres">Modern CPUs are far faster than memory; they hide the gap with caches that load <em>contiguous</em> chunks. Code that accesses memory sequentially (good <strong>spatial locality</strong>) runs many times faster than code that jumps around. This is why contiguous arrays (NumPy ndarrays, C++ <code>std::vector</code>) crush linked lists and Python object lists for numerics, and why loop order matters (row-major traversal of a C array).</div>
+
+<h3>5.3 Why Python is slow and C++ is fast (precisely)</h3>
+<p>Python objects are boxed (each number is a heap object with type info), and a Python loop interprets bytecode per element — poor locality, huge overhead. NumPy fixes this by storing unboxed values contiguously and running the loop in compiled C over that contiguous buffer (vectorization, Python deep dive). A C++ numerical core gets contiguous typed memory and compiled tight loops natively — hence the C++-core/Python-API architecture (Part 7).</p>
+
+<h3>5.4 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Explain, in terms of memory, why a NumPy vectorized operation can be ~100× faster than the equivalent Python loop.</summary><div class="qa-body">Two memory/execution effects compound. (1) <strong>Boxing &amp; interpreter overhead:</strong> in a pure Python loop, each element is a boxed object (a heap-allocated PyObject with type info and reference count), and each iteration runs interpreted bytecode with dynamic type dispatch — enormous per-element overhead and scattered heap accesses (poor locality). (2) <strong>Contiguous, unboxed, compiled execution:</strong> a NumPy array stores raw machine-typed values in one contiguous buffer; a vectorized operation runs a single compiled C loop over that buffer, so the CPU streams cache-line-sized contiguous chunks (excellent spatial locality), with no per-element Python overhead and often SIMD vectorization on top. The result is roughly 10–100×: you've removed the interpreter overhead <em>and</em> turned cache-hostile boxed-object access into cache-friendly contiguous access. This is exactly why the rule is "vectorize, don't loop" (Python deep dive) and why production solvers keep the hot numerical work in a compiled, contiguous-memory core (Part 7). Framing it in terms of boxing + locality (not just "C is faster") is the depth signal.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">C++ literacy for an engineer</span></h2>
+<p>You don't need to be a C++ expert, but a methods/GUI role works in C++/C cores. Know the concepts well enough to read code and discuss the Python bridge.</p>
+
+<h3>6.1 The concepts to own</h3>
+<ul>
+  <li><strong>Static typing &amp; compilation:</strong> types known at compile time → fast, type-checked; contrast Python's dynamic typing.</li>
+  <li><strong>References vs pointers:</strong> a reference is an alias; a pointer holds an address (can be null, reseated, arithmetic). Pass-by-reference avoids copies (critical for large arrays).</li>
+  <li><strong>RAII (Resource Acquisition Is Initialization):</strong> resources (memory, files) are tied to object lifetime — acquired in the constructor, released in the destructor — so they're freed automatically at scope exit. Smart pointers (<code>unique_ptr</code>, <code>shared_ptr</code>) implement this; it's how modern C++ avoids leaks without a garbage collector.</li>
+  <li><strong>Templates:</strong> compile-time generics (write once for any type) — the basis of high-performance libraries (Eigen for linear algebra).</li>
+  <li><strong>The STL:</strong> <code>vector</code> (contiguous dynamic array — your default), <code>map</code>/<code>unordered_map</code>, algorithms.</li>
+</ul>
+
+<h3>6.2 The Python bridge (pybind11)</h3>
+<div class="keyres">Production pattern (and what tools like PyMAPDL/PyDPF you've used embody): a fast C++ numerical core exposed to Python for scripting and orchestration via bindings — <strong>pybind11</strong> is the standard, mapping C++ functions/classes to Python with NumPy interop. Python for the productive 90% (setup, post-processing, GUI), C++ for the hot 10% (assembly, solvers). Knowing this division and that pybind11 bridges it is exactly the literacy the role wants.</div>
+
+<h3>6.3 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>What is RAII, and why does it matter in a long-running solver?</summary><div class="qa-body">RAII (Resource Acquisition Is Initialization) ties a resource's lifetime to an object's lifetime: the resource (heap memory, a file handle, a solver context, a GPU buffer) is acquired in the object's constructor and released in its destructor, which the compiler guarantees runs when the object goes out of scope — including during exceptions (stack unwinding). Smart pointers (<code>std::unique_ptr</code>, <code>std::shared_ptr</code>) and standard containers (<code>std::vector</code>) implement RAII, so memory is freed automatically without manual <code>delete</code>. Why it matters in a long-running solver: such codes allocate and free large buffers repeatedly over millions of iterations/time steps; manual management is error-prone, and a single leaked allocation per step accumulates until the process exhausts memory and crashes mid-run (catastrophic for a multi-hour job). RAII makes every resource deterministically released, prevents leaks and double-frees, and keeps the code exception-safe — essential for the reliability a production solver demands. Being able to explain RAII (vs Python's garbage collection or C's manual malloc/free) shows real C++ literacy without claiming to be a C++ specialist.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Software engineering &amp; design patterns</span></h2>
+<p>Writing maintainable, trustworthy code — and structuring an application (like your GUI) cleanly — is the methods-engineer's craft.</p>
+
+<h3>7.1 The practices</h3>
+<ul>
+  <li><strong>Version control (Git):</strong> branches, commits, history — the backbone of collaboration and of your unassisted-work evidence (Python/behavioral).</li>
+  <li><strong>Testing:</strong> unit, integration, regression (pytest — Python deep dive); tests are the verification layer (V&amp;V deep dive).</li>
+  <li><strong>Modularity &amp; separation of concerns:</strong> isolate computation, I/O, and UI so each is testable and replaceable.</li>
+  <li><strong>Documentation &amp; clear interfaces:</strong> contracts stating units and assumptions; future-you and reviewers depend on them.</li>
+</ul>
+
+<h3>7.2 Design patterns that matter here</h3>
+<table>
+  <tr><th>Pattern</th><th>What</th><th>Where</th></tr>
+  <tr><td>MVC (Model–View–Controller)</td><td>separate data/logic (model), UI (view), input handling (controller)</td><td>GUI apps — your thermal-mapping tool's architecture</td></tr>
+  <tr><td>Observer</td><td>views update when the model changes (signals/slots)</td><td>Qt/PySide GUIs</td></tr>
+  <tr><td>Factory</td><td>create objects without hard-coding the type</td><td>element/material/solver selection</td></tr>
+  <tr><td>Strategy</td><td>swap algorithms behind a common interface</td><td>direct vs iterative solver, element formulations</td></tr>
+</table>
+
+<h3>7.3 MVC and your GUI (own this)</h3>
+<p>Your PySide6 thermal-mapping GUI used an MVC-style architecture with a persistent worker thread for the APDL/solver work. In CS terms: the <strong>model</strong> holds the simulation data/state, the <strong>view</strong> is the Qt widgets, the <strong>controller</strong> mediates user actions, and the long-running solve runs on a <strong>separate thread</strong> so the UI stays responsive (the event loop isn't blocked), communicating via signals/slots (Observer). Being able to describe your GUI in these standard terms demonstrates real software-architecture literacy, not just "I made a GUI."</p>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Why run a long solver task on a separate thread in a GUI, and what must you be careful about?</summary><div class="qa-body">A GUI runs an <strong>event loop</strong> on the main thread that processes user input and redraws; if you run a long solve on that thread, the loop is blocked, so the UI freezes (no repaint, no response, "Not Responding") until it finishes — unacceptable for a multi-second/minute analysis. Running the solve on a <strong>worker thread</strong> keeps the main thread's event loop free, so the UI stays responsive (progress bars, cancel button) while computation proceeds (your thermal-mapping GUI's persistent APDL worker thread). Cautions: (1) <strong>thread safety</strong> — GUI toolkits (Qt/PySide) require that widgets be touched only from the main thread, so the worker must communicate results back via thread-safe signals/slots, not by directly updating widgets; (2) <strong>shared state</strong> — guard any data shared between threads (avoid races) and prefer message-passing over shared mutable state; (3) in Python, the GIL means threads don't give CPU parallelism for pure-Python work — but they're perfect here because the heavy compute is in a C/solver call that releases the GIL (or a separate process), so the worker genuinely runs concurrently. Explaining the event-loop-blocking reason plus the thread-safety/signals discipline shows you understand GUI architecture at the level the role expects.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Parallelism &amp; high-performance computing basics</span></h2>
+<p>Large simulations run in parallel. Know the models and the dominant pattern (domain decomposition).</p>
+
+<h3>8.1 The models</h3>
+<table>
+  <tr><th>Model</th><th>Memory</th><th>Tool</th><th>Use</th></tr>
+  <tr><td>Shared memory</td><td>one address space, many threads</td><td>OpenMP, threads</td><td>multicore workstation; loop parallelism</td></tr>
+  <tr><td>Distributed memory</td><td>separate memories, message passing</td><td>MPI</td><td>clusters; large-scale FE/CFD</td></tr>
+  <tr><td>GPU / SIMD</td><td>massively data-parallel</td><td>CUDA/OpenCL</td><td>dense linear algebra, some solvers</td></tr>
+</table>
+
+<h3>8.2 Domain decomposition — the dominant FE/CFD pattern</h3>
+<div class="keyres">Partition the mesh into subdomains, give each process one subdomain, and exchange shared-boundary (halo) data between neighbors each step/iteration (MPI). The mesh-as-graph is partitioned (e.g. by METIS) to balance load and minimize interface size. Explicit dynamics parallelizes almost perfectly this way (local updates + nearest-neighbor halo exchange); implicit solves are harder because the global linear solve couples everything (the solver/preconditioner must be parallel too).</div>
+
+<h3>8.3 Where scaling stops (Amdahl)</h3>
+<p>Speedup is limited by the serial fraction (Amdahl's law) and, in practice, by communication overhead, load imbalance, and synchronization. Domain decomposition stalls when subdomains get so small that halo communication dominates computation (surface-to-volume effect), or when one subdomain has far more work (contact concentrating, a tiny global timestep set by one element — numerical deep dive).</p>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>How would you parallelize an explicit dynamics solver, and where does scaling break down?</summary><div class="qa-body"><strong>Approach — domain decomposition:</strong> partition the mesh into subdomains (balanced, minimal interface, via a graph partitioner like METIS), assign each to an MPI rank, and at each explicit step every rank updates its interior locally (explicit has no global solve — just element force computation and nodal updates) and then exchanges boundary/halo node forces and velocities with neighboring ranks. Because the update is local, explicit dynamics is nearly embarrassingly parallel — this is its big advantage over implicit (whose global linear solve couples all ranks and needs a parallel solver/preconditioner). <strong>Where scaling breaks down:</strong> (1) communication-to-computation ratio — as you use more ranks, subdomains shrink, the halo (surface) grows relative to the interior (volume), so communication overhead eventually dominates; (2) load imbalance — contact or localized plasticity concentrates work on some ranks while others idle at the synchronization barrier; (3) the global stable timestep is set by the single smallest/stiffest element everywhere (Δt≈h_min/c), so one bad element throttles all ranks (mass scaling helps); (4) Amdahl's serial fractions (I/O, contact search, global reductions). So it scales well until halo exchange + imbalance + synchronization overtake the per-step compute. Reasoning this from the algorithm's locality (not memorized) is the strong answer and ties to the numerical deep dive's CFL discussion.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Numerical software pitfalls</span></h2>
+<p>The intersection of CS and numerics has its own traps — many already met in the math/numerical deep dives, collected here.</p>
+
+<h3>9.1 The recurring traps</h3>
+<ul>
+  <li><strong>Floating-point equality &amp; cancellation</strong> (numerical deep dive) — never <code>==</code> floats; rearrange to avoid subtracting near-equals.</li>
+  <li><strong>Integer overflow / index types</strong> — a model with &gt;2³¹ DOFs/nonzeros overflows 32-bit indices; use 64-bit integer indexing for large sparse matrices.</li>
+  <li><strong>Off-by-one &amp; 0- vs 1-based indexing</strong> — FE codes/meshes often mix conventions (Fortran/MATLAB 1-based, C/Python 0-based) — a classic bug source at interfaces.</li>
+  <li><strong>Aliasing / views vs copies</strong> (Python deep dive) — mutating a view corrupts shared data.</li>
+  <li><strong>Uninitialized memory / NaN propagation</strong> — one NaN (e.g. 0/0 from a degenerate element) silently poisons the whole solution; check/guard.</li>
+</ul>
+
+<h3>9.2 Defensive habits</h3>
+<p>Assert invariants (symmetry, positive diagonal, finite values), validate inputs at boundaries, test against known answers, and fail loudly (raise/abort) rather than silently producing garbage — the V&amp;V mindset in code.</p>
+
+<h3>9.3 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>A large model runs fine at small size but produces garbage or crashes past a few billion nonzeros. Name a likely CS cause.</summary><div class="qa-body">A very likely cause is <strong>32-bit integer index overflow</strong>. Sparse matrix formats (CSR/COO) index entries with integers; if the code uses 32-bit (int32) indices, it can only address ~2.1 billion (2³¹) entries — once the number of nonzeros (or DOFs in some arrays) exceeds that, the index wraps to negative/garbage, corrupting the matrix structure and producing wrong results or a crash, even though the algorithm is correct and it worked for smaller models. The fix is to use 64-bit integer indexing (int64) for the matrix indices/pointers (many libraries offer a 64-bit build or a configuration flag), at some memory cost. Related large-scale CS causes: exceeding addressable memory (need out-of-core or distributed), and accumulation of round-off over more operations (numerical). The "works small, breaks large" signature strongly points to an integer-width/overflow or memory-limit issue — recognizing this is a practical HPC-literacy answer that pure analysts often miss.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis &amp; interview strategy</span></h2>
+<p>Consolidate the CS foundations and how to deploy them in interviews and on the job.</p>
+
+<h3>10.1 The CS foundations as one picture</h3>
+<div class="diagram"><pre>
+ CORRECTNESS &amp; DECOMPOSITION (Part 1) — verifiable, testable code
+       │
+ COMPLEXITY (Part 2) — know the scaling, find the bottleneck
+       │
+ DATA STRUCTURES (Part 3) — the right one changes the complexity class
+       │
+ SORT/SEARCH/RECURSION (Part 4) — divide-and-conquer everywhere
+       │
+ MEMORY &amp; CACHE (Part 5) — why C++ cores are fast, Python loops slow
+       │
+ C++ LITERACY (Part 6) — RAII, references, templates, pybind11 bridge
+       │
+ SOFTWARE ENG &amp; PATTERNS (Part 7) — Git, tests, MVC (your GUI)
+       │
+ PARALLELISM (Part 8) — domain decomposition, where scaling stops
+</pre><div class="cap">FIG DD09 — CS FOUNDATIONS FOR A COMPUTATIONAL ENGINEER.</div></div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>In a coding interview you're asked to find duplicate nodes / closest pairs / a lookup. What's your general strategy?</summary><div class="qa-body">A repeatable strategy: (1) <strong>State the brute-force</strong> and its complexity first ("all-pairs is O(n²)") — shows you can always produce a correct baseline. (2) <strong>Identify the bottleneck</strong> and the structure that fixes it: for spatial proximity → a spatial structure (grid hash / kd-tree) reducing to ~O(n) / O(n log n); for membership/lookup → a hash map for O(1); for ordered queries → sorting + binary search for O(n log n). (3) <strong>Implement the simple correct version, test it</strong> on a known case, then optimize. (4) <strong>State the improved complexity</strong> and the tolerance/edge-case handling (coincident points, ties). (5) <strong>Bound honestly</strong> — "in production I'd use <code>scipy.spatial.cKDTree</code>; I understand it as a kd-tree." This maps directly onto real tasks (merging coincident mesh nodes, contact search, point location) so you can ground it in your domain. The meta-move — brute force → identify bottleneck → pick the data structure that changes the complexity class → verify → state big-O — is what interviewers actually score, more than syntax.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>How do the CS basics make you a better computational/methods engineer specifically (vs a pure analyst)?</summary><div class="qa-body">They let you reason about and build <em>tools</em>, not just run them. Concretely: <strong>complexity</strong> tells you which algorithm/solver is feasible at a given model size and where the bottleneck is (numerical deep dive) — you can predict and diagnose performance instead of waiting and hoping. <strong>Data structures &amp; memory</strong> let you write fast code (vectorize, choose the right structure, understand cache) and read/contribute to a C++/Python solver core (the pybind11 architecture). <strong>Software engineering</strong> (version control, testing, modularity, MVC) is what makes a tool trustworthy and maintainable — the verification culture (V&V deep dive) that distinguishes a methods deliverable from a one-off script, and it's exactly what you demonstrated building your GUI and kata repo. <strong>Parallelism</strong> literacy lets you scale to real industrial models. A pure analyst uses the buttons; a methods engineer understands the machine beneath them well enough to extend it, optimize it, and certify it. Pairing this CS literacy with your mechanics/FEA depth is precisely the bridge-the-gap value proposition of your candidacy — you can speak both to the physics and to the implementation. That combination is the answer.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-09</b>If you can give big-O for FE assembly/solve, pick the data structure that changes a complexity class, explain cache locality and RAII, describe your GUI in MVC terms, and reason out domain-decomposition scaling, you have interview-grade CS-basics command — enough to pass a CS screen and work in a real solver codebase. Next: <a href="deep-structures.html">Structures track</a> &amp; <a href="deep-vv.html">V&amp;V</a>. Quick-reference summary: <a href="mod-cs.html">MOD-09</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

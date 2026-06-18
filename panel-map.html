@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Map & Round Formats — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DOC<b>ASP-2026-02</b></div>
+    <div class="tb-cell">INTERVIEW DETAILS<b>Unknown — generic maps provided</b></div>
+    <div class="tb-cell">UPDATE<b>When a real panel is known</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Reconnaissance</span>
+    <h1>Panel map &amp; round formats</h1>
+    <p>No specific company/panel is confirmed yet, so this page maps the <em>typical</em> loops for the two role families you're targeting. When a real interview lands, overlay names onto these archetypes — the archetypes rarely change.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="targets"><span class="secno">§2.1</span><span class="sec-title">Where these roles live</span></h2>
+<table>
+  <tr><th>Employer family</th><th>Example role titles</th><th>Flavor of "computational"</th></tr>
+  <tr><td>CAE software vendors (Ansys, Siemens DISW, Dassault/SIMULIA, Altair, MSC/Hexagon, COMSOL, Synopsys (Simpleware), Coreform, BETA CAE)</td><td>R&amp;D Engineer — Solver/Elements/Meshing; Software Development Engineer (CAE); Application/Methods Engineer</td><td>Heaviest math: weak forms, element technology, geometry kernels, meshing algorithms, C++/Python</td></tr>
+  <tr><td>OEM methods groups (RTX/P&amp;W methods &amp; tools, GE Aerospace, Rolls-Royce, Honeywell, Safran, Airbus/Boeing R&amp;T)</td><td>Methods &amp; Tools Engineer; CAE Automation Engineer; Computational Engineer</td><td>Workflow automation, scripting (Python), FEA depth, V&amp;V culture — closest to your current world</td></tr>
+  <tr><td>Engineering services &amp; consulting (QuEST/Quest Global, Cyient, Tata Technologies, L&amp;T Tech, Infosys/Wipro ER&amp;D)</td><td>Senior CAE Engineer; Simulation Specialist</td><td>Broad FEA + tool fluency; lighter on math derivations</td></tr>
+  <tr><td>Research labs / startups (simulation SaaS, digital-twin, AM/process simulation)</td><td>Computational Engineer; Simulation Scientist</td><td>Modeling judgment + Python + speed; expect live coding</td></tr>
+  <tr><td>Structures track (fallback/parallel): OEMs &amp; tier-1s</td><td>Structural Analysis Engineer; Lifing/DT Engineer</td><td>Your home turf — fatigue, fracture, DT, justification docs</td></tr>
+</table>
+
+<h2 id="panel-comp"><span class="secno">§2.2</span><span class="sec-title">Archetype loop A — computational / methods role</span></h2>
+<div class="diagram"><pre>
+ R0 Recruiter screen ─► R1 Hiring manager ─► R2 Technical deep-dive ─► R3 Coding/scripting
+        (30m)               (45–60m)              (60–90m)                 (60m)
+                                                                              │
+                                  R5 Values/leadership  ◄─  R4 Domain/projects round
+                                       (30–45m)                  (60m)
+</pre><div class="cap">FIG 2.1 — TYPICAL 5–6 ROUND LOOP, VENDOR OR OEM METHODS GROUP</div></div>
+
+<h3>R1 — Hiring manager (usually a methods lead / principal engineer)</h3>
+<ul>
+  <li><strong>Tests:</strong> motivation, the design-detour narrative, whether you understand what methods work <em>is</em> (building tools others trust, not running analyses).</li>
+  <li><strong>Likely questions:</strong> "Why move from analysis to methods?" · "Tell me about a tool or automation you built." · "How do you make an analysis process repeatable for 50 engineers?"</li>
+  <li><strong>Your ammunition:</strong> Python post-processing on the split-case work, NDS scaling approach (a <em>method</em>, not a one-off analysis), TDP/configuration discipline.</li>
+</ul>
+<h3>R2 — Technical deep-dive (senior/principal computational engineer)</h3>
+<ul>
+  <li><strong>Tests:</strong> mathematical FEA (<a href="mod-fea-core.html">core</a> + <a href="mod-fea-advanced.html">advanced</a>), numerical methods, occasionally geometry. Whiteboard derivations.</li>
+  <li><strong>Classic openers:</strong> "Derive the weak form of the 1D bar." · "What happens with full vs reduced integration on a Q4?" · "Walk me through one Newton–Raphson iteration in a nonlinear solve."</li>
+  <li><strong>Escalation pattern:</strong> they follow your CV — contact on the split-case → penalty vs Lagrange; UMAT thesis → return mapping and consistent tangent; HCF → Lanczos and mode extraction.</li>
+</ul>
+<h3>R3 — Coding / scripting round</h3>
+<ul>
+  <li><strong>Tests:</strong> can you actually write Python (sometimes C++ reading). Typical tasks at your target level: parse a nodal-results file and compute max von Mises per component; implement Newton's method; assemble a 1D FEM stiffness matrix; point-in-triangle test; CSR sparse mat-vec.</li>
+  <li><strong>Format:</strong> shared editor, 1–2 problems, talking aloud expected. <em>No AI allowed</em> — this is exactly your exposed gap; the <a href="mod-python.html">Python module</a> katas mirror these tasks.</li>
+</ul>
+<h3>R4 — Domain / project round (often a different team's senior engineer)</h3>
+<ul>
+  <li><strong>Tests:</strong> ownership verification of CV claims, modeling judgment, V&amp;V instincts. The six <a href="proj-splitcase.html">project pages</a> are built for this round.</li>
+</ul>
+<h3>R5 — Values / leadership / HR</h3>
+<ul>
+  <li><strong>Tests:</strong> collaboration across disciplines (you have real material: Heat Transfer, Materials, Fleet Engineering reviews), handling pushback, why this company. See <a href="bank-behavioral.html">behavioral bank</a>.</li>
+</ul>
+
+<h2 id="panel-struct"><span class="secno">§2.3</span><span class="sec-title">Archetype loop B — structures role (parallel track)</span></h2>
+<table>
+  <tr><th>Round</th><th>Interviewer archetype</th><th>What they test</th><th>Your prep source</th></tr>
+  <tr><td>Technical screen</td><td>Senior stress engineer</td><td>Stress fundamentals, FEA practice, fatigue basics</td><td><a href="mod-structures.html">Structures track</a> §1–§3</td></tr>
+  <tr><td>Deep-dive</td><td>Lifing / DT specialist</td><td>LCF vs HCF, mean-stress corrections, crack growth, inspection intervals — directly your FRANC3D work</td><td><a href="proj-franc3d.html">H-flange page</a>, structures §4–§5</td></tr>
+  <tr><td>Project grilling</td><td>Chief/principal of the component group</td><td>Split-case story end-to-end, load cases, contact/plasticity choices, how you justified margins</td><td><a href="proj-splitcase.html">Split-case page</a></td></tr>
+  <tr><td>Manager + HR</td><td>Group lead</td><td>Why leave P&amp;W / why this team; documentation &amp; review culture</td><td><a href="bank-behavioral.html">Behavioral</a></td></tr>
+</table>
+<div class="tip"><b>EFFICIENCY NOTE</b>Loops A and B share ~60% of content through your project pages and the structures module. That's why the two-track plan is affordable inside 21 h/week.</div>
+
+<h2 id="overlay"><span class="secno">§2.4</span><span class="sec-title">When a real interview lands: 7-day overlay protocol</span></h2>
+<ol>
+  <li><strong>Day 1:</strong> Get names. LinkedIn every panelist; classify each into an archetype above (manager / deep-dive / coder / domain). Note their papers, products, past employers.</li>
+  <li><strong>Day 1–2:</strong> Read the product's documentation or the team's public material — solver manuals, release notes, conference talks. One evening minimum.</li>
+  <li><strong>Day 2–3:</strong> Re-run the matching question banks filtered to that company's stack (e.g., meshing company → <a href="mod-meshing.html">meshing</a> + <a href="mod-geometry.html">geometry</a> heavy).</li>
+  <li><strong>Day 3–4:</strong> Re-rehearse the two most relevant project pages aloud with their hard follow-ups.</li>
+  <li><strong>Day 5:</strong> One full timed mock (Week-12 format).</li>
+  <li><strong>Day 6:</strong> Prepare your 5 questions to ask each interviewer type (see below). Light review only.</li>
+  <li><strong>Day 7 / day before:</strong> No new material. Sleep.</li>
+</ol>
+<h3>Questions to ask, by interviewer type</h3>
+<ul>
+  <li><em>Hiring manager:</em> "What does the first successful year in this seat look like — which tool or capability ships?"</li>
+  <li><em>Deep-dive engineer:</em> "What's the hardest numerical robustness problem your team fought recently?"</li>
+  <li><em>Coding interviewer:</em> "How is the codebase split between C++ core and Python layers, and where do new engineers start?"</li>
+  <li><em>Domain round:</em> "How does the team validate a new method before analysts are allowed to rely on it?"</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

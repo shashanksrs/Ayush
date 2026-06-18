@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard & Study Plan — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DOC<b>ASP-2026-00</b></div>
+    <div class="tb-cell">CANDIDATE<b>Ayush Sharma</b></div>
+    <div class="tb-cell">CURRENT ROLE<b>Design Engineer, HPC — P&amp;W (RTX)</b></div>
+    <div class="tb-cell">TARGET<b>Computational / Methods Engineering</b></div>
+    <div class="tb-cell">PLAN<b>12 weeks · ~21 h/wk</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Start here</span>
+    <h1>Dashboard &amp; study plan</h1>
+    <p>A personalized preparation system for moving from gas-turbine structures/design work into roles built on
+    <strong>computational geometry, mathematical modeling, numerical techniques, and mathematical FEA</strong> — while keeping
+    a parallel structures track sharp, because a strong structures offer is also a valid exit.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="situation"><span class="secno">§0.1</span><span class="sec-title">Your situation, read honestly</span></h2>
+<p>You spent <strong>Jul 2024 – Nov 2025 (~1.5 yr) as a Structural Engineer</strong> doing genuinely strong work: nonlinear submodelling of the PW1500G HPC split-case, NDS limit derivation for PW812, FRANC3D crack-growth on the GTFA H-flange. Since <strong>Dec 2025 you're in a Design Engineer seat</strong> (OTCs, TDPs, K-flange bolt change) and expect to rotate back to structures in <strong>3–4 months</strong> — which is also roughly the horizon of this plan. Your M.Tech (Computational Mechanics, IIT Ropar) with a <strong>phase-field UMAT thesis</strong> is your single strongest computational credential.</p>
+<p>The target roles (methods/computational engineering: think CAE software vendors, methods groups inside OEMs, simulation tooling teams) test things your day job doesn't currently exercise:</p>
+<ul>
+  <li><strong>Mathematical FEA</strong> — weak forms, shape functions, isoparametric mapping, convergence theory. You used FEA; these roles ask you to <em>derive</em> it.</li>
+  <li><strong>Numerical techniques</strong> — linear solvers, eigenproblems, time integration, conditioning. Last touched seriously in M.Tech coursework.</li>
+  <li><strong>Computational geometry</strong> — NURBS, meshing, intersection algorithms, spatial data structures. Largely new to you.</li>
+  <li><strong>Programming</strong> — your Python is basic and assisted. Interviewers will ask you to write code <em>without</em> ChatGPT/Claude in the room. This is your most exposed gap.</li>
+</ul>
+<div class="note"><b>THE TWO-TRACK STRATEGY</b>
+Track A (≈80% of effort): computational/methods preparation — the four target pillars plus Python and CS basics.
+Track B (≈20% of effort): keep your structures strengths interview-ready (fatigue, fracture, DT, your own projects), because (a) you'll take a strong structures offer if it comes, and (b) every computational interviewer will probe your structures projects anyway. The project deep-dive pages serve both tracks.</div>
+
+<h2 id="numbers"><span class="secno">§0.2</span><span class="sec-title">The numbers</span></h2>
+<div class="kpi">
+  <div><b>12</b><span>weeks</span></div>
+  <div><b>~21</b><span>hours / week</span></div>
+  <div><b>~250</b><span>total hours</span></div>
+  <div><b>11</b><span>topic modules</span></div>
+  <div><b>6</b><span>project deep-dives</span></div>
+  <div><b id="dashProgress">0%</b><span>portal studied</span></div>
+</div>
+<p>Weekly budget: <strong>5 weekday hours</strong> (1 h/day, Mon–Fri) + <strong>~16 weekend hours</strong> (two full days, ~8 h each). The plan assigns <em>theory-heavy work to weekends</em> (when you can hold long derivations in your head) and <em>drill/recall/coding-practice to weekdays</em> (1-hour blocks suit spaced repetition and small coding katas).</p>
+
+<h2 id="rhythm"><span class="secno">§0.3</span><span class="sec-title">Weekly rhythm (repeat every week)</span></h2>
+<table>
+  <tr><th>Slot</th><th>Duration</th><th>What goes here</th></tr>
+  <tr><td>Mon 1 h</td><td>1 h</td><td>Python / coding kata (always — daily coding is non-negotiable until Week 12)</td></tr>
+  <tr><td>Tue 1 h</td><td>1 h</td><td>Flashcard recall of the previous weekend's theory + 2 question-bank items aloud</td></tr>
+  <tr><td>Wed 1 h</td><td>1 h</td><td>Python / coding kata</td></tr>
+  <tr><td>Thu 1 h</td><td>1 h</td><td>Structures track: one project deep-dive section or 3 fatigue/fracture questions aloud</td></tr>
+  <tr><td>Fri 1 h</td><td>1 h</td><td>Weak-spot buffer — whatever felt shaky this week</td></tr>
+  <tr><td>Sat 8 h</td><td>4 h + 4 h</td><td>Primary module of the week: theory + derivations by hand (morning), coded exercise (afternoon)</td></tr>
+  <tr><td>Sun 8 h</td><td>4 h + 3 h + 1 h</td><td>Secondary module (morning), practice problems / question bank (afternoon), weekly review + plan next week (last hour)</td></tr>
+</table>
+<div class="tip"><b>RULE OF THUMB</b>Every weekend must produce two artifacts: (1) handwritten derivation notes, and (2) a small piece of working Python you wrote yourself. If a weekend produced neither, the week failed regardless of hours logged.</div>
+
+<h2 id="plan"><span class="secno">§0.4</span><span class="sec-title">The 12-week plan</span></h2>
+
+<h3>Phase 1 — Foundations (Weeks 1–3): rebuild the math, start Python from zero-trust</h3>
+<div class="week"><h3><span class="wk-tag">WK 01</span> Linear algebra + Python restart <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: <a href="mod-math.html">Math foundations</a> §1–§3 — vectors, matrices, eigenvalues/eigenvectors, SVD, positive definiteness. Derive by hand.</li>
+  <li>Sun: <a href="mod-python.html">Python</a> §1–§2 — environment, core language, NumPy arrays. Write matrix ops <em>without</em> AI help.</li>
+  <li>Weekdays: Python katas (mod-python §katas, set 1); start a flashcard deck.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 02</span> Calculus, tensors + NumPy fluency <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: Math foundations §4–§6 — multivariable calculus, divergence/Stokes theorems, index notation, tensors, calculus of variations intro.</li>
+  <li>Sun: Python §3 — NumPy/SciPy numerics; code: gradient/divergence of sampled fields, simple Newton iteration.</li>
+  <li>Thu: <a href="proj-splitcase.html">Split-case deep-dive</a> §1–§2 (start owning your story).</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 03</span> ODEs/PDEs + numerical methods opening <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: Math foundations §7 (ODE/PDE classification) + <a href="mod-numerical.html">Numerical techniques</a> §1–§2 (errors, conditioning, root finding).</li>
+  <li>Sun: Numerical §3 (interpolation) + code: bisection, Newton–Raphson, Lagrange interpolation from scratch.</li>
+  <li>Checkpoint: can you state why Newton–Raphson is quadratically convergent, and write it in Python in 10 minutes? If not, repeat before Phase 2.</li>
+</ul></div>
+
+<h3>Phase 2 — The core (Weeks 4–7): numerical methods deep + mathematical FEA</h3>
+<div class="week"><h3><span class="wk-tag">WK 04</span> Linear systems &amp; numerical integration <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: Numerical §4–§5 — direct solvers (LU, Cholesky, frontal/sparse), iterative solvers (Jacobi, Gauss–Seidel, CG), preconditioning.</li>
+  <li>Sun: Numerical §6 — Gauss quadrature (derive 2-point rule), Newton–Cotes; code: CG solver + Gauss quadrature, verify orders.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 05</span> FEA mathematics I <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: <a href="mod-fea-core.html">FEA core</a> §1–§3 — strong form → weak form → Galerkin, 1D bar by hand, minimum potential energy.</li>
+  <li>Sun: FEA core §4 — shape functions, isoparametric mapping, Jacobian; code: 1D linear FEM for a bar (assembly + solve), compare with exact.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 06</span> FEA mathematics II <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: FEA core §5–§7 — element technology (locking, hourglassing, reduced integration), convergence/error, patch test.</li>
+  <li>Sun: extend your code to 2D scalar Poisson on triangles (this is the single most interview-valuable artifact you'll build). Numerical §7 eigenproblems.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 07</span> Nonlinear FEA + ODE time integration <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: <a href="mod-fea-advanced.html">Advanced FEA</a> §1–§3 — Newton–Raphson in FEA, tangent stiffness, plasticity return mapping (connect to your UMAT!), contact.</li>
+  <li>Sun: Numerical §8 — explicit vs implicit time integration, Newmark, stability; advanced FEA §4 dynamics. Mid-plan mock: 20 questions from <a href="bank-technical.html">technical bank</a> aloud.</li>
+</ul></div>
+
+<h3>Phase 3 — Differentiators (Weeks 8–10): geometry, meshing, modeling</h3>
+<div class="week"><h3><span class="wk-tag">WK 08</span> Computational geometry I <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: <a href="mod-geometry.html">Comp geometry</a> §1–§3 — primitives &amp; predicates, parametric curves, Bézier/B-spline math.</li>
+  <li>Sun: §4 NURBS + code: de Casteljau evaluation, B-spline basis (Cox–de Boor) in Python, plot curves.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 09</span> Computational geometry II + meshing <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: Comp geometry §5–§7 — surfaces, intersections/projections, spatial data structures (BVH, octree, half-edge).</li>
+  <li>Sun: <a href="mod-meshing.html">Meshing</a> §1–§3 — Delaunay, advancing front, structured/mapped, quality metrics; code: point-in-polygon + convex hull.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 10</span> Mathematical modeling + CS basics <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: <a href="mod-modeling.html">Mathematical modeling</a> full pass — model building, nondimensionalization, PDE classification in practice, model reduction.</li>
+  <li>Sun: <a href="mod-cs.html">CS basics</a> — complexity, core data structures, OOP design for engineering codes; code: BVH-style AABB query or sparse matrix CSR implementation.</li>
+</ul></div>
+
+<h3>Phase 4 — Convert (Weeks 11–12): projects, mocks, V&amp;V, polish</h3>
+<div class="week"><h3><span class="wk-tag">WK 11</span> Project mastery + V&amp;V <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: All six <a href="proj-splitcase.html">project deep-dives</a> — rehearse aloud, including hard follow-ups. Record yourself once.</li>
+  <li>Sun: <a href="mod-vv.html">V&amp;V &amp; testing</a> full module (kept for last as you requested) + <a href="bank-hardest.html">hardest 50</a> first pass.</li>
+</ul></div>
+<div class="week"><h3><span class="wk-tag">WK 12</span> Full mock week <span class="hours">21 h</span></h3>
+<ul>
+  <li>Sat: Timed mock — 90 min technical (pick 25 from <a href="bank-technical.html">technical bank</a>), 45 min coding (one FEM/geometry task, no AI), 30 min project grilling.</li>
+  <li>Sun: <a href="bank-likely.html">Top-100 likely</a> full pass aloud + <a href="bank-behavioral.html">behavioral</a> stories finalized. Fix the 5 weakest areas found in the mock.</li>
+  <li>Weekdays: light recall only. Don't cram new theory in interview week.</li>
+</ul></div>
+
+<h2 id="tracking"><span class="secno">§0.5</span><span class="sec-title">How to use this portal</span></h2>
+<ul>
+  <li><strong>Sidebar badges</strong> — C/H/M/N show priority (Critical → Nice-to-have) per the <a href="gap-analysis.html">gap analysis</a>.</li>
+  <li><strong>Search box</strong> (sidebar) — filters both page links and every Q&amp;A item on the current page.</li>
+  <li><strong>"studied" checkbox</strong> on each section header — your progress is saved in this browser (localStorage). The bar in the sidebar tracks the whole portal.</li>
+  <li><strong>Collapsible Q&amp;A</strong> — try answering aloud <em>before</em> expanding. Use Expand/Collapse-all buttons per page.</li>
+  <li><strong>Diagrams &amp; code</strong> — every code block is meant to be retyped by hand, not read.</li>
+</ul>
+<div class="warn"><b>ONE WARNING</b>Reading this portal is not preparation. Deriving on paper, coding without AI, and answering aloud is preparation. Treat every page as a worksheet, not an article.</div>
+
+<h2 id="deepdives"><span class="secno">§0.6</span><span class="sec-title">Module deep dives — full study editions</span></h2>
+<p>Each core module has a short <em>overview</em> page (quick reference) and a long <em>deep dive</em> — a self-contained, ~10-part study edition with full derivations, worked examples, and practice problems, so you can learn the whole topic from one page with no textbook. Open a deep dive from its card below, from the sidebar group "Module deep dives," or from the blue callout at the top of each module overview. Editions are being rolled out in priority order; cards marked <em>building</em> will light up as they land.</p>
+<div class="ddlib">
+  <a href="deep-math.html"><div class="t"><span class="badge C">DD-01</span> Math foundations</div><div class="d">10 parts · vectors → variational FEM · ready</div></a>
+  <a href="deep-numerical.html"><div class="t"><span class="badge C">DD-02</span> Numerical techniques</div><div class="d">10 parts · floating point → strategy selection · ready</div></a>
+  <a href="deep-fea-core.html"><div class="t"><span class="badge C">DD-03</span> FEA core</div><div class="d">10 parts · weak form → convergence · ready</div></a>
+  <a href="deep-fea-advanced.html"><div class="t"><span class="badge C">DD-04</span> Nonlinear &amp; advanced FEA</div><div class="d">10 parts · plasticity, contact, dynamics, fracture · ready</div></a>
+  <a href="deep-geometry.html"><div class="t"><span class="badge C">DD-05</span> Computational geometry</div><div class="d">10 parts · Bézier/NURBS, predicates, CAD-to-mesh · ready</div></a>
+  <a href="deep-meshing.html"><div class="t"><span class="badge H">DD-06</span> Mesh generation</div><div class="d">10 parts · Delaunay, hex, quality, transitions · ready</div></a>
+  <a href="deep-modeling.html"><div class="t"><span class="badge H">DD-07</span> Mathematical modeling</div><div class="d">10 parts · scaling, homogenization, surrogates · ready</div></a>
+  <a href="deep-python.html"><div class="t"><span class="badge C">DD-08</span> Python for engineering</div><div class="d">10 parts · NumPy/SciPy, katas, build-a-FEM · ready</div></a>
+  <a href="deep-cs.html"><div class="t"><span class="badge H">DD-09</span> Programming &amp; CS basics</div><div class="d">10 parts · complexity, memory, C++/pybind11 · ready</div></a>
+  <a href="deep-structures.html"><div class="t"><span class="badge H">DD-10</span> Structures track</div><div class="d">10 parts · fatigue, fracture, joints · ready</div></a>
+  <a href="deep-vv.html"><div class="t"><span class="badge M">DD-11</span> V&amp;V, QA &amp; testing</div><div class="d">10 parts · MMS, GCI, trust &amp; audit · ready</div></a>
+</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

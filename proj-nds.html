@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PW812 NDS Limits — Project Deep-Dive</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">PROJECT<b>PRJ-02</b></div>
+    <div class="tb-cell">PRIORITY<b>High — your "methods thinking" exhibit</b></div>
+    <div class="tb-cell">ASSET<b>PW812 — NDS limits</b></div>
+    <div class="tb-cell">REHEARSE<b>Wk 11</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Project deep-dive</span>
+    <h1>PW812 NDS limits via scaling</h1>
+    <p>On the surface, a derivative-engine limits task. Told correctly, it's your best evidence of <em>methods thinking</em>: building a defensible scaling approach instead of brute-force reanalysis. For methods/computational roles, this story can outrank the split-case — frame it deliberately.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="story"><span class="secno">§1</span><span class="sec-title">The 60-second version</span></h2>
+<blockquote>"For the PW812 I derived non-destructive-source / operational limits by a scaling approach: rather than rerunning the full analysis stack for every condition, I established how the governing stresses scale with the driving parameters from a set of anchor analyses, validated the scaling against full solutions at check points, and used it to set limits across the envelope with documented conservatism. It's the kind of task where the engineering is in choosing what may be scaled, proving where the scaling is valid, and bounding what isn't."</blockquote>
+<p>(Adjust the NDS expansion to whatever it actually stood for in your program — speed/temperature/condition limits — but keep the structure: <em>anchors → scaling law → validation points → bounded application</em>.)</p>
+
+<h2 id="why"><span class="secno">§2</span><span class="sec-title">Why this story is methods-gold</span></h2>
+<ul>
+  <li>It's a <strong>surrogate model with a validity argument</strong> — precisely what methods teams build all day. Use the vocabulary from <a href="mod-modeling.html">MOD-07</a>: reduced model, anchored to high-fidelity solutions, reconciled where they overlap.</li>
+  <li>It demonstrates <strong>physics-aware approximation</strong>: knowing which responses scale linearly (elastic stress with load), which scale with known powers (centrifugal stress ∝ ω², thermal stress with ΔT), and which refuse to scale (contact status changes, plasticity onset — scaling dies at nonlinearity boundaries; SAY this, it's the depth marker).</li>
+  <li>It shows <strong>verification culture</strong>: check points against full analysis = solution verification of a surrogate (<a href="mod-vv.html">MOD-11</a>).</li>
+</ul>
+
+<h2 id="anatomy"><span class="secno">§3</span><span class="sec-title">Technical anatomy</span></h2>
+<ul>
+  <li><strong>Scaling laws to have at your fingertips:</strong> elastic stress ∝ load (superposition of unit cases); rotor/disk stress ∝ ρω²r² form; thermal stress ∝ EαΔT/(1−ν) for constrained gradients; pressure-shell membrane ∝ pr/t. Each is a nondimensionalization in disguise (<a href="mod-modeling.html">MOD-07 §2</a>).</li>
+  <li><strong>Where scaling breaks — the boundaries you policed:</strong> plasticity onset (limit the scaled domain to stay elastic, or bound with elastic-shakedown arguments), contact gapping/slip state changes, temperature-dependent properties (piecewise anchors per temperature band), interaction between load types (scale unit cases, combine, verify combinations at check points).</li>
+  <li><strong>Conservatism strategy:</strong> where the scaling was uncertain, bound it — enveloping anchor conditions, knockdowns, monotonicity arguments. Be ready to articulate one concrete conservatism and its cost (margin given away).</li>
+</ul>
+
+<h2 id="follow"><span class="secno">§4</span><span class="sec-title">Likely &amp; hard follow-ups</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl i">Q</span>"How did you know the scaling was valid between your check points?"</summary><div class="qa-body">Three-part answer: (1) physics — the scaled quantities follow known similarity laws in the elastic regime (state them); (2) verification — check points bracketing the envelope, with error against full analysis quantified and folded into conservatism; (3) guardrails — the limits were only issued inside the region where assumptions held (elastic response, unchanged contact states), with the boundary itself checked. Then the senior coda: "interpolation inside validated anchors is defensible; extrapolation isn't — limits never extrapolated."</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"Isn't this just curve fitting? What separates it from your ML project?"</summary><div class="qa-body">Great trap question — answer it crisply: the scaling approach is <em>physics-constrained</em>: functional forms come from mechanics (known exponents, superposition), so it needs few anchors and extrapolates safely along the physics; a generic ML fit learns the form from data, needs far more samples, and gives no validity guarantee outside them. Both need validation; only one carries structure. Bonus link: "that's why modern surrogate practice biases toward physics-informed forms — my instinct came from doing exactly this."</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"What would have invalidated your limits after release?"</summary><div class="qa-body">Changes to the anchor basis: hardware/geometry revisions, mission/usage drift beyond the anchored envelope, material data updates, or fleet findings contradicting predicted distress locations. The methods answer: limits documents carry their assumption ledger, and configuration control (your TDP discipline from the design seat!) exists to trigger re-anchoring when inputs move. Tie the two roles of your career together with this answer — it's elegant.</div></details>
+<details class="qa"><summary><span class="lvl x">Q</span>"Generalize your approach: design me a scaling/surrogate methodology any analyst could apply."</summary><div class="qa-body">The methods-engineer test — answer as a recipe: (1) identify governing responses and quantities of interest; (2) propose similarity/scaling forms from nondimensional analysis; (3) choose anchor analyses to span the envelope (design-of-experiments thinking); (4) fit/calibrate only the coefficients physics leaves free; (5) verify at independent check points, quantify error; (6) define the validity region and conservatism policy; (7) document assumptions + triggers for re-anchoring; (8) automate: a Python tool that ingests anchors and emits limits with the validation report attached (your portfolio direction). Delivering this fluently essentially demonstrates the job.</div></details>
+
+<h2 id="ownership"><span class="secno">§5</span><span class="sec-title">Ownership checks &amp; tradeoffs</span></h2>
+<ul>
+  <li>Be ready with: which parameters were scaled vs re-analyzed, how many anchors/check points (rough count), worst observed scaling error, and one conservatism you'd now relax with better methods.</li>
+  <li>Tradeoff to own: speed/coverage vs sharpness of limits — scaling gave the envelope quickly at the price of bounded conservatism; full reanalysis would sharpen margins at high compute/schedule cost. State that you'd choose the same again, and why.</li>
+</ul>
+<div class="saydont"><div class="say"><b>SAY</b>"The engineering wasn't the scaling formula — it was proving where it was valid and bounding where it wasn't."</div><div class="dont"><b>DON'T</b>Let it sound like "I multiplied old results by a ratio." Without the validity argument the story collapses into exactly that.</div></div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

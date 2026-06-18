@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Computational Geometry — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-05</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — biggest knowledge gap</b></div>
+    <div class="tb-cell">SCHEDULE<b>Weeks 8–9</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~35 h</b></div>
+    <div class="tb-cell">FEEDS<b>MOD-06 meshing · geometry-role loops</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Computational geometry</h1>
+    <p>You drive NX daily but have never seen what's underneath. This module builds that layer: the math of curves and surfaces, the algorithms of intersection and querying, and the robustness culture that makes CAD kernels hard. After it, you answer geometry questions in <em>parameterizations and predicates</em>, not menu clicks.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-geometry.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Computational geometry (DD-05)</b>
+  <span>10-part full treatment — representations, exact predicates, Bézier/de Casteljau, B-splines/Cox–de Boor, NURBS, surfaces &amp; trimming, intersection, spatial structures, CAD-to-mesh. Self-contained.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Primitives, predicates &amp; orientation</span></h2>
+<ul>
+  <li><strong>Orientation predicate</strong> (the atom of computational geometry): for 2D points a,b,c, sign of det[[bₓ−aₓ, b_y−a_y],[cₓ−aₓ, c_y−a_y]] ⇒ left turn / right turn / collinear. Twice the signed triangle area. In 3D, the 3×3 determinant gives above/below a plane — the predicate behind Delaunay's in-sphere test and point-in-tet.</li>
+  <li><strong>Point in triangle:</strong> three orientation tests (same sign) or barycentric coordinates (all λᵢ ∈ [0,1]). Barycentric coordinates are also FE shape functions of the T3 — say this; it's a beautiful bridge for you.</li>
+  <li><strong>Segment intersection:</strong> orientation tests on both pairs of endpoints; special-case collinear overlap. Closest point on segment: clamp the projection parameter t = (p−a)·(b−a)/‖b−a‖² to [0,1].</li>
+  <li><strong>Convex hull:</strong> Andrew's monotone chain / Graham scan, O(n log n) — sort, then stack with orientation tests. A standard live-coding ask; it's in your Week 9 code tasks.</li>
+  <li>Polygon area via the shoelace formula; point-in-polygon via ray crossing (odd–even) or winding number — know the degenerate cases (ray through a vertex).</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Parametric curves: the framework</span></h2>
+<ul>
+  <li>Representations: explicit y=f(x) (can't do vertical tangents), implicit f(x,y)=0 (great for inside/outside tests, hard to sample), <strong>parametric</strong> C(t)=(x(t),y(t),z(t)) (easy to sample/draw, hard to test membership). CAD picks parametric for boundaries and uses implicit ideas for classification — the dual nature behind B-rep modeling.</li>
+  <li>Differential geometry minimum: tangent C′(t), arc length ∫‖C′‖dt, curvature κ = ‖C′×C″‖/‖C′‖³, Frenet frame. Curvature combs in NX are plotting exactly κ(t).</li>
+  <li><strong>Continuity:</strong> C⁰ position, C¹ tangent vector, C² acceleration (parametrization-dependent) vs G¹ tangent <em>direction</em>, G² curvature (geometric, what Class-A surfacing cares about). Two curves can be G¹ but not C¹ (same direction, different speed). Interview staple for CAD companies.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Bézier curves</span></h2>
+<ul>
+  <li>C(t) = Σ Bᵢ,ₙ(t) Pᵢ with Bernstein basis Bᵢ,ₙ(t) = C(n,i) tⁱ(1−t)ⁿ⁻ⁱ. Properties to recite: endpoint interpolation, end-tangents along first/last legs, convex-hull containment, affine invariance, variation diminishing (curve wiggles ≤ control polygon wiggles).</li>
+  <li><strong>de Casteljau algorithm:</strong> repeated linear interpolation between control points at parameter t. Numerically stable (only convex combinations), evaluates the point AND splits the curve into two Béziers (subdivision — basis of rendering and intersection). You will code this in Week 8 — it's 6 lines of Python.</li>
+  <li>Degree elevation (exact), degree reduction (approximate). Derivative of a Bézier is a Bézier of the hodograph: C′(t) = n Σ Bᵢ,ₙ₋₁ (Pᵢ₊₁−Pᵢ).</li>
+  <li>Limitation that motivates B-splines: one segment = global control (move any point, whole curve moves) and degree grows with point count.</li>
+</ul>
+<div class="diagram"><pre>
+ P0────────P1            de Casteljau at t=0.5:
+   \        \             lerp(P0,P1), lerp(P1,P2), lerp(P2,P3)   ── level 1
+    \   ●────\───●        lerp again                              ── level 2
+     \ /      \ /         last lerp = point ON curve              ── level 3
+      ●        ●          left/right ladders = subdivided control polygons
+       \      /
+        P2──P3
+</pre><div class="cap">FIG 5.1 — DE CASTELJAU: REPEATED LERP. STABLE, AND SPLITS THE CURVE FOR FREE.</div></div>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">B-splines &amp; NURBS</span></h2>
+<ul>
+  <li><strong>B-spline:</strong> C(t) = Σ Nᵢ,ₚ(t) Pᵢ over a <strong>knot vector</strong> U = {u₀…u_m}; m = n + p + 1 (knots = control points + degree + 1 — memorize; it's asked). Basis from <strong>Cox–de Boor recursion</strong>: degree-0 = indicator functions; degree-p = blend of two degree-(p−1) neighbors.</li>
+  <li>Properties: local support (Nᵢ,ₚ nonzero on p+1 spans ⇒ moving one control point edits the curve locally — THE fix for Bézier's global control), partition of unity, contained in local convex hulls, Cᵖ⁻ᵏ continuity at a knot of multiplicity k (full multiplicity p ⇒ kink; clamped/open knot vector repeats end knots p+1 times ⇒ endpoint interpolation).</li>
+  <li>Knot insertion (Boehm): refine without changing the curve — the workhorse of evaluation, splitting, and conversion to Bézier segments (insert until every interior knot has multiplicity p).</li>
+  <li><strong>NURBS</strong> = Non-Uniform Rational B-Spline: weights wᵢ, C(t) = Σ Nᵢ,ₚwᵢPᵢ / Σ Nᵢ,ₚwᵢ. "Rational" buys exact conics — a circle is exactly representable (e.g., 9-point quadratic with weights 1, √2/2 repeating), which no polynomial curve can do. Projective interpretation: a polynomial B-spline in homogeneous 4D (wx, wy, wz, w) projected to 3D.</li>
+  <li>Why NURBS won CAD: one data structure (knots + weighted control points) represents lines, conics, free-form curves, and (as tensor products) cylinders, spheres, tori, and sculpted surfaces — uniform algorithms for everything. Every NX model you've ever made is NURBS (plus analytic surfaces) under the hood.</li>
+</ul>
+<div class="note"><b>MINIMUM VIVA SET</b>If you can (1) write Cox–de Boor, (2) state knots = n+p+1 and clamped-knot endpoint behavior, (3) explain knot multiplicity vs continuity, (4) explain why rational ⇒ exact circles — you survive any first-round NURBS grilling. Code task Wk 8: Cox–de Boor basis + curve evaluation, plot basis functions for U={0,0,0,1,2,3,4,4,5,5,5}.</div>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Surfaces</span></h2>
+<ul>
+  <li><strong>Tensor-product surface:</strong> S(u,v) = ΣΣ Nᵢ,ₚ(u)Nⱼ,q(v) Pᵢⱼ — a B-spline of B-splines; control net instead of polygon. Partial derivatives S_u, S_v span the tangent plane; normal n = S_u×S_v/‖·‖ (degenerates where S_u ∥ S_v — sphere poles! a classic robustness trap).</li>
+  <li>Curvature: first/second fundamental forms (E,F,G / L,M,N), principal curvatures κ₁,κ₂, Gaussian K=κ₁κ₂ (sign classifies elliptic/hyperbolic/parabolic points — and K≠0 surfaces can't flatten without stretch: why airfoil sheet-metal development is approximate), mean curvature H. NX's zebra/curvature analysis visualizes these.</li>
+  <li><strong>B-rep (boundary representation):</strong> solids = faces (surface + trimming loops) + edges (curves + p-curves in each adjacent face's parameter space) + vertices, with topology (who bounds whom) kept separate from geometry. <strong>Trimmed surfaces:</strong> the underlying NURBS patch is rectangular; trim curves in (u,v) space cut the active region — why "untrim" exists in NX and why trim-boundary gaps cause the sewing/stitching tolerance errors you've met when importing STEP files.</li>
+  <li>Euler–Poincaré: V − E + F = 2(S − H_g) (shells minus handles ×2... state it as a topological consistency check kernels maintain via Euler operators).</li>
+</ul>
+
+<h2 id="s6"><span class="secno">§6</span><span class="sec-title">Intersections, projections &amp; robustness</span></h2>
+<ul>
+  <li><strong>Closest point / projection onto a curve or surface:</strong> minimize ‖P − S(u,v)‖² ⇒ Newton on the orthogonality conditions (P−S)·S_u = 0, (P−S)·S_v = 0 — multidimensional Newton again (your solver knowledge transfers directly); needs a good seed (coarse sampling / hierarchy) because of multiple local minima.</li>
+  <li><strong>Curve–curve and surface–surface intersection (SSI):</strong> the hard kernel problem. Standard pipeline: (1) bounding-volume / subdivision pruning to find candidate regions, (2) seed points (lattice or subdivision until "simple"), (3) <strong>marching/tracing</strong> the intersection curve by stepping along the tangent t ∝ n₁×n₂ with Newton correction back onto both surfaces, (4) loop detection and ordering. Failure zones: tangential intersections (n₁∥n₂ ⇒ tracing direction undefined), tiny loops missed by sampling, near-coincident surfaces.</li>
+  <li><strong>Why tolerances exist:</strong> floating point (<a href="mod-numerical.html">MOD-02 §1</a>) makes exact coincidence meaningless; kernels carry tolerance hierarchies (Parasolid — NX's kernel — uses ~1e-8 m linear tolerance; "tolerant modeling" stores per-edge tolerances when geometry from translation doesn't meet exactly). Consequences you've lived: sliver faces, failed booleans on imported geometry, stitch failures — now you can explain <em>why</em>.</li>
+  <li><strong>Exact/robust predicates:</strong> for meshing-grade decisions (orientation, in-circle), adaptive exact arithmetic (Shewchuk's predicates) gives correct signs always; epsilon-tweaking does not — inconsistent predicate answers crash Delaunay algorithms. Know the phrase "exact geometric computation paradigm."</li>
+</ul>
+
+<h2 id="s7"><span class="secno">§7</span><span class="sec-title">Spatial data structures</span></h2>
+<table>
+  <tr><th>Structure</th><th>Idea</th><th>Best at</th><th>Notes</th></tr>
+  <tr><td>Uniform grid</td><td>Hash points/objects into cells</td><td>Evenly distributed data, neighbor queries</td><td>O(1) average; dies on non-uniform density</td></tr>
+  <tr><td>Octree / quadtree</td><td>Recursive 8-way (4-way) spatial subdivision</td><td>Adaptive density, point location, mesh sizing fields</td><td>Also used as a mesh generator (octree meshing)</td></tr>
+  <tr><td>KD-tree</td><td>Binary splits along alternating axes</td><td>Nearest-neighbor search on points</td><td>O(log n) typical NN; rebuild-unfriendly</td></tr>
+  <tr><td>BVH (AABB tree)</td><td>Hierarchy of bounding boxes over objects</td><td>Ray casting, collision/contact search, SSI pruning</td><td>The default for triangles/faces; contact codes use exactly this for global search</td></tr>
+  <tr><td>Half-edge (DCEL)</td><td>Each edge split into two directed twins storing next/prev/face</td><td>Mesh topology: walk around faces/vertices in O(1) per step</td><td>The answer to "how would you store a mesh for adjacency queries?"</td></tr>
+</table>
+<div class="tip"><b>BRIDGE TO YOUR WORLD</b>Contact global search in ANSYS = broad-phase BVH/bucket search + narrow-phase closest-point projection — the same two algorithms from this section. Saying "I've effectively been a consumer of BVH + Newton projection every time I ran contact" turns a zero-experience topic into a connected one.</div>
+
+<h2 id="whiteboard"><span class="secno">§8</span><span class="sec-title">Whiteboard exercise</span></h2>
+<div class="note"><b>TASK</b>"Given 1M triangles and 10k query points, find each point's closest triangle. Design the solution and give complexities."</div>
+<ol>
+  <li>Brute force: 10k × 1M = 10¹⁰ point-triangle tests — rule out, ~hours.</li>
+  <li>Build an AABB-BVH over triangles: O(n log n) build (~seconds for 1M).</li>
+  <li>Per query: best-first traversal with a priority queue on box distance; prune boxes farther than current best; exact point–triangle distance (project to plane, clamp to edges/vertices) only at leaves ⇒ ~O(log n) amortized per query.</li>
+  <li>Total ≈ 10k × log(1M) ≈ trivial. Mention engineering details: leaf size 4–8 triangles, surface-area heuristic optional, and that this is exactly mesh-to-mesh mapping in submodelling/results transfer — a tool you've used.</li>
+</ol>
+
+<h2 id="qa"><span class="secno">§9</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why does CAD use parametric rather than implicit curves and surfaces?</summary><div class="qa-body">Parametric forms are directly sampleable (tessellation for display, stepping for toolpaths), bounded by construction, and support local shape control via control points. Implicit forms excel at point classification (sign of f) and offsets/blends but are hard to sample and bound. Kernels are pragmatically hybrid: parametric B-rep boundaries, implicit-style classification for booleans. Bonus sentence: "the conversion between the two views — e.g., finding where a parametric curve crosses an implicit surface — is exactly root finding, which is why geometry kernels are full of Newton iterations."</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>What's the difference between C¹ and G¹ continuity, and which does a styling surface need?</summary><div class="qa-body">C¹: tangent <em>vectors</em> (direction and magnitude) match — depends on parametrization speed. G¹: tangent <em>directions</em> match — purely geometric. A curve traversed at different speeds across a joint is G¹ but not C¹. Styling/Class-A typically demands G² (curvature continuity) so reflections flow without kinks — zebra stripes in NX are the inspection tool. Engineering surfaces (your flanges) usually live happily at G¹.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Walk me through de Casteljau and tell me why it's preferred over direct Bernstein evaluation.</summary><div class="qa-body">Repeatedly lerp adjacent control points at parameter t; after n levels one point remains — on the curve. Preferred because: (1) numerically stable — every operation is a convex combination, no large cancelling terms (Bernstein/monomial evaluation of high-degree curves loses digits); (2) the intermediate ladders ARE the control points of the two subdivided halves, giving curve splitting for free — the engine of recursive rendering, intersection, and closest-point seeding. Cost O(n²) vs Horner-style O(n), a price worth paying at CAD degrees (≤ ~7).</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Your knot vector is {0,0,0,0,1,2,2,3,3,3,3} with cubic degree. Describe the curve's continuity.</summary><div class="qa-body">p=3, so continuity at an interior knot of multiplicity k is C^{p−k}. Knot 1 (mult 1): C². Knot 2 (mult 2): C¹ — tangent continuous, curvature may jump. End knots have multiplicity 4 = p+1: clamped, curve interpolates first/last control points and is tangent to the control polygon ends. Control point count n+1 = m − p = 11 − 1 − 3 → 7 points (m+1=11 knots ⇒ n+1 = 11 − 3 − 1 = 7). Walking through this calmly is exactly what a geometry-kernel screen wants to see.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Why can't a polynomial Bézier represent a circle exactly, and how do NURBS fix it?</summary><div class="qa-body">x(t), y(t) polynomial with x²+y²=1 forces a polynomial identity only constants satisfy — polynomials can't close an exact circle (proof sketch: substitute and compare degrees/leading coefficients). Rational functions can: the classic parametrization x=(1−t²)/(1+t²), y=2t/(1+t²) is exactly a circle. NURBS embed this: weights make coordinates ratios of polynomials, so conics (circles, ellipses, hyperbolas) are exact — e.g., a quadratic 9-control-point full circle with weights alternating 1 and √2/2. That's the "R" earning its keep, and the reason your NX cylinders and fillets are mathematically exact, not approximations.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Design a robust point-projection (closest point on surface) routine.</summary><div class="qa-body">(1) Seeding: coarse (u,v) sample grid or hierarchy (subdivide control net / BVH on Bézier patches) to find starting candidates near the global minimum — Newton alone finds the <em>nearest local</em> minimum. (2) Newton iteration on r(u,v)·S_u=0, r·S_v=0 with r=P−S; or Gauss–Newton on ‖r‖². (3) Safeguards: clamp to domain, switch to boundary-curve projection when iterates exit, damp steps (line search) when the surface is wavy, detect degenerate normals (poles). (4) Convergence: both orthogonality residuals below angular tolerance AND point movement below linear tolerance. (5) Verify against brute-force dense sampling in tests. Strong close: "structurally identical to a Newton equilibrium solve — residual, Jacobian, globalization — so this transferred quickly from my FEA background."</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Why do surface–surface intersection algorithms miss small loops, and what mitigations exist?</summary><div class="qa-body">Marching needs seeds; a closed intersection loop entirely inside one sampling cell leaves no sign change/seed to find — silently dropped, producing invalid booleans. Mitigations: adaptive subdivision until patch pairs are "loop-free certifiable" (e.g., normal-cone tests: if the normal fields of the two patches never align, no closed loop can exist — Sederberg-style criteria), denser sampling guided by curvature, interval/affine arithmetic to bound where intersections can occur, algebraic fallback for special pairs (quadric–quadric exact). Honest framing: this is THE classic hard problem of CAD kernels; robust SSI is decades of engineering, which is precisely why kernels (Parasolid, ACIS, CGM) are valuable IP.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>An imported STEP model fails to sew into a solid at tolerance 1e-6 m but succeeds at 1e-4 m. What's going on, and what are the risks of just raising tolerance?</summary><div class="qa-body">The translated faces' boundary curves (3D edges and their p-curves) disagree by gaps between 1e-6 and 1e-4 — typical when the source system used different tolerances or different surface fitting. Raising stitch tolerance tells the kernel to treat ≤1e-4 gaps as coincident: it works, but risks (1) tolerant edges that downstream operations (booleans, filleting, meshing) must honor — slivers and tiny features near the tolerance scale become ambiguous; (2) topology that contradicts geometry (edges "shared" but physically apart) producing later random failures; (3) mesh generators creating degenerate elements across the fudged seams — directly your world: bad CAD ⇒ bad mesh ⇒ bad stress. Better: heal/refit the offending faces, or re-export with consistent settings. Expert signal: knowing tolerance is a <em>contract propagated through every later operation</em>, not a one-time slider.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Implement (verbally) the in-circle test for Delaunay and explain why naive floating point breaks it.</summary><div class="qa-body">InCircle(a,b,c,d): sign of the 4×4 determinant with rows (xᵢ, yᵢ, xᵢ²+yᵢ², 1) (with abc counterclockwise) — positive ⇒ d inside circumcircle of abc ⇒ flip the edge. Near-cocircular points make the determinant a tiny difference of huge products: round-off can flip its sign. Worse than a wrong answer, <em>inconsistent</em> answers (in-circle says flip, orientation says invalid) send flip-based Delaunay into infinite loops or corrupt the triangulation. Fixes: Shewchuk's adaptive exact predicates (floating-point filters + exact arithmetic escalation only when the sign is in doubt — fast and exact), or symbolic perturbation for degeneracies. This question is the canonical bridge between <a href="mod-numerical.html">floating-point theory</a> and <a href="mod-meshing.html">meshing practice</a>.</div></details>
+
+<h2 id="links"><span class="secno">§10</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Continue to <a href="mod-meshing.html">Mesh generation</a> (consumes everything here). Robustness roots in <a href="mod-numerical.html">Numerical §1</a>. Code tasks live in <a href="mod-python.html">Python §6</a>.</li>
+  <li>Books: Piegl &amp; Tiller, <em>The NURBS Book</em> (chapters 1–5 are the canon — algorithms in pseudocode you can port to Python); Farin, <em>Curves and Surfaces for CAGD</em> (gentler); de Berg et al., <em>Computational Geometry: Algorithms and Applications</em> (predicates, hulls, structures); Shewchuk's robust predicates paper. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

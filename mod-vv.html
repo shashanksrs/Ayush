@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V&V, QA & Testing — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-11</b></div>
+    <div class="tb-cell">PRIORITY<b>Medium</b></div>
+    <div class="tb-cell">FLAG<b>ADDED · scheduled LAST per your request</b></div>
+    <div class="tb-cell">SCHEDULE<b>Week 11</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~8 h</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Added module <span class="badge flag">ADDED</span></span>
+    <h1>V&amp;V, QA &amp; testing</h1>
+    <p>Kept for last, as you asked — and it's the right place: this module mostly <em>renames things you already practice</em> (SAMs, peer review, mesh convergence) into the vocabulary methods teams use, then adds the software-testing layer you're missing.</p>
+  </div>
+</div>
+
+
+
+<a class="deepcard" href="deep-vv.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: V&amp;V, QA &amp; testing (DD-11)</b>
+  <span>10-part full treatment — verification vs validation, MMS &amp; order-of-accuracy, mesh convergence &amp; GCI, benchmarks, validation, uncertainty quantification, configuration control, auditability &amp; trust. Self-contained.</span></span>
+  <span class="dd-arrow">&rarr;</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Verification vs validation (the sentence that must be instant)</span></h2>
+<blockquote><strong>Verification:</strong> are we solving the equations right? (math/code/discretization correctness — no test data involved.)<br>
+<strong>Validation:</strong> are we solving the right equations? (model vs physical reality — requires experimental/fleet data.)</blockquote>
+<ul>
+  <li>Verification splits into <strong>code verification</strong> (does the implementation converge at the theoretical rate to known solutions?) and <strong>solution verification</strong> (how big is the discretization error in THIS run? — your mesh-convergence studies).</li>
+  <li>Calibration ≠ validation: tuning parameters to match a dataset, then claiming validation against the same dataset, is the classic sin — name it unprompted and you sound senior.</li>
+  <li>Framework names worth knowing: ASME V&amp;V 10/20, AIAA guide; "validation hierarchy" (coupon → element → component → system — exactly how engine companies structure test pyramids; you've lived the upper tiers).</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Code verification tools</span></h2>
+<ul>
+  <li><strong>Exact/manufactured solutions:</strong> Method of Manufactured Solutions (MMS) — pick u_exact, push it through the PDE to manufacture the source term, run the code, confirm error → 0 at the theoretical order. The gold standard for solver verification; know the recipe cold (it's a favorite methods-team question and almost nobody from industry knows it — free differentiation for you).</li>
+  <li><strong>Order-of-accuracy / Richardson extrapolation:</strong> errors e(h) ≈ Chᵖ; from two meshes get observed p = ln(e₁/e₂)/ln(h₁/h₂); three meshes + GCI (grid convergence index) give an error band — the formal version of "I refined until stress changed &lt;2%." Rehearse converting your split-case convergence study into this language.</li>
+  <li>Benchmarks: patch test (<a href="mod-fea-core.html">MOD-03 §6</a>), NAFEMS benchmark problems, analytic classics (Lamé cylinder, Kirsch hole — know these two by name and result: Kt=3 for the hole in tension).</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Software testing vocabulary (the new layer)</span></h2>
+<table>
+  <tr><th>Term</th><th>Meaning</th><th>Engineering example</th></tr>
+  <tr><td>Unit test</td><td>One function in isolation, fast, automatic</td><td>assert element stiffness of unit bar == EA/L pattern</td></tr>
+  <tr><td>Integration test</td><td>Components together</td><td>mesh reader + assembler + solver on a 2-element case vs hand solution</td></tr>
+  <tr><td>Regression test</td><td>Re-run stored cases; outputs must not change unintentionally</td><td>nightly suite of benchmark models with stored reference stresses — how every CAE vendor guards releases</td></tr>
+  <tr><td>Test coverage</td><td>% of code exercised by tests</td><td>imperfect metric; uncovered branches = untested behavior</td></tr>
+  <tr><td>CI (continuous integration)</td><td>Tests run automatically on every commit</td><td>a pull request can't merge if the regression suite fails</td></tr>
+  <tr><td>pytest</td><td>The standard Python test runner</td><td><code>def test_bar(): assert abs(k[0,0]-EA/L)&lt;1e-12</code> — add 3–5 such tests to your Week-5/6 FEM artifacts; takes an hour, hugely interview-visible</td></tr>
+</table>
+<ul>
+  <li>Numerical-code specials: tolerance-based assertions (never exact equality — <a href="mod-numerical.html">floating point</a>), the finite-difference gradient/tangent check (you built it in kata Set 3 — present it as "my standard verification for any derivative I implement, including my UMAT's consistent tangent"), property-based thinking (symmetry of K, rigid-body modes give zero strain energy — invariants make great tests).</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Mapping your existing QA culture onto methods-team language</span></h2>
+<table>
+  <tr><th>What you already do</th><th>What they call it</th></tr>
+  <tr><td>SAM / analysis memo with assumptions, methods, checks</td><td>Solution verification report + assumptions ledger</td></tr>
+  <tr><td>Independent checker / peer review of analyses</td><td>Code review culture (same intent, different artifact)</td></tr>
+  <tr><td>Mesh convergence study in every report</td><td>Solution verification via grid refinement (add GCI vocabulary)</td></tr>
+  <tr><td>Hand-calc sanity checks vs FE</td><td>Verification against analytic benchmarks</td></tr>
+  <tr><td>Validating FRANC3D SIFs vs handbook before production use</td><td>Code/tool qualification</td></tr>
+  <tr><td>Approved methods documents, controlled inputs (TDPs)</td><td>Configuration management of the verification basis</td></tr>
+</table>
+<p>Interview line to rehearse: <em>"I come from a culture where no number leaves the group without an independent check and a documented basis — what I'm adding now is the software side of that same discipline: unit and regression tests, CI, and verification by manufactured solutions."</em></p>
+
+<h2 id="qa"><span class="secno">§5</span><span class="sec-title">Question bank</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl b">BASIC</span>Define verification and validation with one example of each from your own work.</summary><div class="qa-body">Verification — solving the equations right: my split-case mesh-convergence study and contour-independence checks on M-integral SIFs are solution verification; comparing FRANC3D against handbook SIF cases before production use was tool verification. Validation — solving the right equations: component/engine test correlation and fleet findings feeding back into model assumptions. Then the crisp closer: "verification is math against math; validation is math against measurement."</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Explain the Method of Manufactured Solutions and why it beats benchmark comparison.</summary><div class="qa-body">Choose a smooth analytic field u*(x) (sines/polynomials), substitute into the governing operator to compute the residual source f* = L(u*); run the code with f* and matching BCs; the discrete answer must converge to u* at the theoretical order as h→0. Beats benchmarks because: works for ANY equations/options (no need for an analytic solution to exist naturally), exercises chosen terms in isolation (turn on one nonlinearity at a time), and yields a quantitative pass/fail (observed order ≈ theoretical). Limits to volunteer: verifies the solver, not the physics (no validation content), and needs source-term injection hooks in the code.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>What tests would you write for a function that assembles a global stiffness matrix?</summary><div class="qa-body">Unit level: single elements vs hand results (bar: EA/L pattern; one CST vs analytic B-matrix). Property/invariant tests: symmetry K=Kᵀ; rigid-body vectors give Kv≈0 (translations/rotations) before BCs; positive definiteness after BCs (Cholesky succeeds); row sums of certain operators. Integration: 2-element problem vs hand solution; patch test (constant strain reproduced on a distorted patch). Regression: a stored medium mesh with reference displacement norm. Edge cases: empty mesh, duplicate node ids, inverted element raises a clear error. Naming invariant-based tests is what separates "I've heard of pytest" from "I can test numerical code."</div></details>
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Observed convergence order of your code is 1.4 where theory says 2.0. Diagnose.</summary><div class="qa-body">Suspects in order: (1) not yet in the asymptotic range — refine further/start coarser sequence; (2) solution regularity limited (singular corners cap the rate — measure in a norm/region excluding the singularity, or use graded meshes; theory's O(h²) assumed smoothness); (3) a first-order pollutant: boundary conditions imposed approximately (curved boundary with straight elements!), quadrature under-integration, one-sided differences at boundaries, lumped vs consistent terms; (4) error measured at a superconvergent/non-representative point — use proper norms; (5) bug that's consistent (converges!) but to lower order — bisect by MMS with terms toggled. The structured-suspect-list format is the answer interviewers reward.</div></details>
+
+<h2 id="links"><span class="secno">§6</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Closes the loop with <a href="mod-modeling.html">Modeling</a> (validation half) and <a href="mod-python.html">Python</a> (pytest your FEM artifacts in Week 11).</li>
+  <li>References: Oberkampf &amp; Roy, <em>Verification and Validation in Scientific Computing</em> (skim ch. 1–2); Roache on MMS/GCI; ASME V&amp;V 10; pytest docs "Getting Started." Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

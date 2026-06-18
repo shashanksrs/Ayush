@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Structures Track — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-10</b></div>
+    <div class="tb-cell">PRIORITY<b>High — maintenance of strength</b></div>
+    <div class="tb-cell">SCHEDULE<b>Thursdays, all 12 weeks</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~15 h spread</b></div>
+    <div class="tb-cell">FEEDS<b>Loop B (structures) · R4 round</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Strength maintenance</span>
+    <h1>Structures track</h1>
+    <p>This is your home turf — the module exists to keep it match-fit with one hour a week, and to sharpen the spots where strong practitioners still stumble in interviews: precise definitions, the "why" behind the rules you applied, and clean derivation-level answers.</p>
+  </div>
+</div>
+
+
+
+<a class="deepcard" href="deep-structures.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Structures track (DD-10)</b>
+  <span>10-part full treatment — failure theories, stress-life &amp; strain-life fatigue, rainflow/Miner, fracture mechanics (K, J), Paris-law crack growth, HCF/LCF, bolted joints, notch effects. Self-contained.</span></span>
+  <span class="dd-arrow">&rarr;</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Stress analysis fundamentals (rapid-fire readiness)</span></h2>
+<ul>
+  <li>Stress/strain tensors, principal values (eigen — <a href="mod-math.html">MOD-01</a>), Mohr's circle in 10 seconds, von Mises vs Tresca (when they differ most: pure shear, ~15%), plane stress vs strain (<a href="mod-modeling.html">MOD-07 Q</a>).</li>
+  <li>Beam/plate quick numbers: bending σ=Mc/I, shear flow, torsion of circular vs open sections (warping!), pressure vessel hoop = pr/t (×2 over axial — and the casing intuition that hoop drives split-flange loads: your story).</li>
+  <li>Stress concentration: Kt definitions (net vs gross), Peterson chart literacy, Kt vs Kf (notch sensitivity q) — the bridge into fatigue.</li>
+  <li>Linearization (membrane/bending/peak) for code-style assessments — you've done it; be able to define each bucket and why peak is excluded from primary-stress checks.</li>
+  <li>Bolted joints (fresh from your design seat): preload purpose (joint stays clamped; bolt sees only a fraction of external load via the stiffness ratio C = k_b/(k_b+k_j)), torque–preload scatter (K-factor, why ±25%), separation and slip margins, your K-flange change rationale.</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Fatigue: LCF vs HCF (your daily vocabulary, formalized)</span></h2>
+<ul>
+  <li><strong>Regimes:</strong> LCF — plastic strain dominated, strain-life (Coffin–Manson: Δε/2 = (σ_f′/E)(2N)ᵇ + ε_f′(2N)ᶜ), N &lt; ~10⁴–10⁵, your mission-cycle work. HCF — elastic, stress-life (Basquin), vibratory (your modal/forced response), N &gt; ~10⁶, governed by alternating stress vs endurance behavior.</li>
+  <li><strong>Mean stress corrections:</strong> Goodman (linear to UTS, conservative for ductile), Gerber (parabolic), Soderberg (to yield, most conservative), Walker/SWT (strain-life world). Know WHY mean tension hurts (crack-opening) and that compressive mean helps — shot peening's whole business case.</li>
+  <li>Haigh diagram fluency: plot alternating vs mean, draw the Goodman line, place a vibratory stress point with margin — a 60-second whiteboard task you should own completely given your HCF reports.</li>
+  <li>Cycle counting: rainflow (why simple range counting fails — it misses the large hysteresis loops interrupted by small ones); Miner's rule ΣnᵢNᵢ = 1, and its honest limits (sequence effects, no load-interaction).</li>
+  <li>Scatter &amp; design values: -3σ curves, surface finish/size/temperature knockdowns — speak to how allowables were applied in your NDS work without revealing proprietary specifics.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Fracture mechanics &amp; damage tolerance (FRANC3D backbone)</span></h2>
+<ul>
+  <li>LEFM: K = Yσ√(πa); know Y for through crack (1), edge crack (1.12), embedded penny (2/π) — the three you can sanity-check any FE SIF against. Validity: small-scale yielding (plastic zone r_p ≈ (1/2π)(K/σ_y)² ≪ a, ligament).</li>
+  <li>Fracture toughness: K_IC plane strain vs thickness effects; J-integral and EPFM awareness for when LEFM's validity dies.</li>
+  <li><strong>Crack growth:</strong> Paris law da/dN = C(ΔK)ᵐ — integrate it by hand once (separable ODE; know that life is dominated by the small-crack end since ΔK ~ √a). Threshold ΔK_th, region III acceleration, R-ratio effects and crack closure (Elber) at awareness level; retardation under overloads (why spectrum sequence matters).</li>
+  <li><strong>Damage tolerance workflow you executed:</strong> initial flaw assumption (NDI-based), growth analysis (your FRANC3D M-integral SIFs + Paris integration), critical size (K → K_IC or net-section), inspection interval = (life from detectable to critical)/safety factor. Be able to defend every box: why that initial flaw size, why those load spectra, what "detectable" meant.</li>
+  <li>FE specifics: quarter-point elements / collapsed tip meshes (<a href="mod-fea-core.html">MOD-03 §4</a>), contour-independence checks of J/M-integrals (your verification ritual), template remeshing in FRANC3D.</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Question bank (structures rapid-fire)</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why does preload protect a bolt in fatigue?</summary><div class="qa-body">With the joint clamped, external load splits between bolt and joint by stiffness ratio; since the clamped members are usually much stiffer, the bolt sees only a small fraction (C ≈ k_b/(k_b+k_j), often 0.1–0.3) of the load <em>fluctuation</em> — alternating stress drops dramatically even though mean stress is high, and bolts tolerate high mean + low alternating far better (Haigh-diagram logic). Lose preload (embedding, relaxation, gapping) and the bolt takes the full fluctuation: rapid fatigue failure. Then anchor with your K-flange bolt change rationale.</div></details>
+<details class="qa"><summary><span class="lvl b">BASIC</span>LCF vs HCF — definitions and one design consequence of each.</summary><div class="qa-body">LCF: low cycle counts, plastic strain each cycle, strain-controlled thinking, mission/start-stop cycles — consequence: lives are counted in flights/cycles and strain-life curves with surface/temperature effects drive limits (your mission-cycle assessments). HCF: high cycles, elastic, vibratory — consequence: design to effectively infinite life via alternating-stress margins on a Haigh diagram against modal/forced response (your HCF clearances); a part can pass LCF and fail HCF and vice versa — independent checks.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Derive the life from a Paris law for a through crack from a₀ to a_c.</summary><div class="qa-body">da/dN = C(ΔK)ᵐ, ΔK = YΔσ√(πa) with Y const ⇒ N = ∫da/[C(YΔσ√π)ᵐ aᵐ/²] = [a^{1−m/2}]_{a₀}^{a_c}/[C(YΔσ√π)ᵐ(1−m/2)] for m≠2. Insights to state: for m≈3–4, the a^{1−m/2} term makes early growth (small a₀) dominate life — why initial-flaw assumptions and NDI capability drive everything; doubling Δσ cuts life by 2ᵐ (~8–16×); a_c (from K_IC) barely matters. You ran this professionally — present the math like you own it, because you do.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Why is rainflow counting necessary?</summary><div class="qa-body">Fatigue damage tracks closed hysteresis loops in stress–strain space, not signal excursions. Simple range/peak counting dismembers a large loop interrupted by small reversals, undercounting the most damaging cycle. Rainflow pairs reversals to reconstruct closed loops (equivalently, the "pagoda roof" algorithm), yielding cycles with correct range AND mean for mean-stress correction, then Miner summation. One-line caveat for depth: even rainflow+Miner ignores sequence/overload interaction — for crack growth, cycle-by-cycle integration with retardation models replaces it.</div></details>
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Your FE-extracted SIF differs 15% from a handbook solution. Walk through reconciliation.</summary><div class="qa-body">(1) Check the handbook's idealization vs your model: geometry ratios (a/W, a/c), load case (membrane vs bending — handbook Y's differ), boundary conditions (finite-width corrections). Most 15% gaps die here. (2) FE quality: tip mesh refinement, quarter-point placement, contour independence of J/M-integral (vary domains; >2–3% spread means extraction problems), symmetric model errors. (3) 3D vs 2D: handbook 2D vs your 3D front (K varies along front; compare like-for-like location, surface vs depth point, plane-strain conversion). (4) Definition audit: K from J needs E′ choice (plane stress vs strain). Conclude with your actual practice: "in my H-flange work I validated FRANC3D SIFs against handbook cases before trusting production geometries" — the verification-first answer.</div></details>
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Inspection interval logic: why divide the detectable-to-critical life by 2 (or more), and what assumptions could break the whole scheme?</summary><div class="qa-body">The factor ensures at least one (typically two) inspection opportunities exist between a crack becoming reliably detectable and reaching critical size — covering POD (a "detectable" flaw is only detectable with some probability; intervals must allow a miss), growth-rate scatter (C, m distributions), and spectrum severity uncertainty. Scheme-breakers to name: initial assumption wrong (multiple-site damage; manufacturing flaws beyond assumed a₀), unanticipated load environment (mission change — your windmilling/HLSD cases exist precisely to bound rare events), environment-assisted acceleration (vibratory + corrosion; hot-section creep–fatigue interaction), inspection access degradation, and analysis idealization drift from fleet reality (why fleet findings feed back into assumptions). This systems-level answer — fracture math + reliability logic + fleet feedback — is senior-engineer signal, and it's genuinely your domain.</div></details>
+
+<h2 id="links"><span class="secno">§5</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Project ammunition: <a href="proj-franc3d.html">H-flange</a>, <a href="proj-splitcase.html">split-case</a>, <a href="proj-nds.html">NDS</a>. FE mechanics of cracks: <a href="mod-fea-advanced.html">MOD-04 §5</a>.</li>
+  <li>References: Dowling, <em>Mechanical Behavior of Materials</em> (fatigue chapters — the single best refresher); Anderson, <em>Fracture Mechanics</em> (ch. 2, 6); Suresh for depth; Shigley for joints. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

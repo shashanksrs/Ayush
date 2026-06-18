@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mathematical Modeling — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-07 · from MOD-07</b></div>
+    <div class="tb-cell">PRIORITY<b>High</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~12–14 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Mathematical modeling — deep dive</h1>
+    <p>The art of turning physical problems into solvable mathematics: idealization, dimensional analysis, scaling, model reduction, homogenization, and surrogate modeling — with validity always in view. This is the home of your volume-averaging thesis (Whitaker/Lasseux) and your NDS scaling method. Connects to the <a href="deep-math.html">math deep dive</a> (SVD/POD) and your projects. Study only this for modeling depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>Modeling is judgment, not formulas — the recurring question is "what can I justifiably ignore, and within what validity domain?" Parts 2–4 (dimensional analysis, scaling, asymptotics) are the transferable toolkit; Parts 7–8 (homogenization, surrogates) are your thesis and NDS/ML work; Part 9 (fidelity/validity) is the senior-judgment payoff. Rehearse the project links aloud.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">What modeling is — the cycle &amp; idealization</span></h2>
+<p>A model is a deliberate simplification of reality chosen to answer a specific question within acceptable accuracy. The skill is choosing <em>what to ignore</em>.</p>
+
+<h3>1.1 The modeling cycle</h3>
+<div class="diagram"><pre>
+ PHYSICAL PROBLEM
+     │  idealize (choose assumptions, scales, what to neglect)
+ MATHEMATICAL MODEL (equations + BCs + parameters)
+     │  solve (analytic / numerical — the other deep dives)
+ SOLUTION
+     │  interpret &amp; validate (vs data / known limits)
+ DECISION ──► (refine model if inadequate → loop)
+</pre><div class="cap">FIG DD07-1 — THE MODELING CYCLE; VALIDATION CLOSES THE LOOP.</div></div>
+
+<h3>1.2 Idealization is the core act</h3>
+<div class="keyres">Every model neglects something: 3D→2D/axisymmetric, solid→shell/beam, nonlinear→linear, distributed→lumped, transient→quasi-static, heterogeneous→homogenized. Each neglect is a hypothesis with a validity domain. Good modeling makes these assumptions <em>explicit and checkable</em>, and bounds the error they introduce — the opposite of a black-box run.</div>
+
+<h3>1.3 The guiding question</h3>
+<p>"What is the simplest model that answers this question to the required accuracy?" — because a simpler model is faster, more transparent, easier to verify, and enables more iterations (Part 9). Fidelity should match the decision, not maximize detail.</p>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>List the idealizations hidden in a "standard" linear-static FE stress analysis of a bracket, and which is usually the most dangerous.</summary><div class="qa-body">Hidden idealizations: (1) <strong>geometry</strong> — defeatured fillets/holes, nominal (not as-built) dimensions, no residual stress; (2) <strong>material</strong> — linear elastic, isotropic, room-temperature properties, no scatter; (3) <strong>loading</strong> — idealized magnitude/direction/distribution, static (no dynamics/impact); (4) <strong>boundary conditions</strong> — perfectly rigid supports or fixed faces where the real joint is flexible/bolted; (5) <strong>small strain/displacement</strong> (geometric linearity); (6) <strong>no contact nonlinearity</strong> at interfaces. The usually-most-dangerous is the <strong>boundary conditions</strong> (and load idealization): a "fixed" face where the real structure flexes can change stresses by tens of percent — far more than typical mesh error — and often non-conservatively (FEA-core deep dive, Part 9). The discipline is to surface these assumptions explicitly and bound the dominant one (e.g. flexible vs rigid support sensitivity), rather than polishing the mesh while an unexamined BC dominates the error.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Dimensional analysis &amp; the Buckingham Pi theorem</span></h2>
+<p>Before solving anything, dimensional analysis tells you how many independent parameters truly matter and which dimensionless groups govern the physics.</p>
+
+<h3>2.1 Buckingham Pi</h3>
+<div class="keyres thm">If a physical relation involves n variables built from k independent fundamental dimensions (mass, length, time, …), it can be re-expressed in terms of n − k independent dimensionless groups (Π groups). You reduce the parameter space from n to n − k.</div>
+
+<h3>2.2 Why it's powerful</h3>
+<ul>
+  <li><strong>Fewer experiments/simulations:</strong> sweep n − k dimensionless groups instead of n dimensional parameters — exponential savings in a DoE.</li>
+  <li><strong>Scaling/similarity:</strong> two systems with equal Π groups behave identically (model testing, wind tunnels).</li>
+  <li><strong>Insight:</strong> the governing dimensionless numbers (Reynolds, Mach, Biot, Péclet) reveal which physics dominate.</li>
+</ul>
+<div class="wex"><div class="wex-h">Worked example — drag on a sphere</div>
+<p>Drag F depends on velocity V, diameter D, density ρ, viscosity μ — n=5 variables, k=3 dimensions (M,L,T). Buckingham gives 5−3 = 2 Π groups: a drag coefficient C_d = F/(½ρV²·πD²/4) and the Reynolds number Re = ρVD/μ. So the entire problem collapses to one curve C_d(Re) instead of a 4-parameter sweep — the basis of the universal drag curve. This is the canonical demonstration.</p></div>
+
+<h3>2.3 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>How does dimensional analysis cut the cost of a parametric FE study, and what's a turbomachinery example?</summary><div class="qa-body">If a quantity of interest depends on n dimensional parameters, a naive parametric study sweeps each → exponential in n (e.g. 5 parameters × 5 levels = 3125 runs). Buckingham Pi re-expresses the relation in n−k dimensionless groups; sweeping those is exponentially cheaper (if k=3, you sweep 2 groups → ~25 runs) and the result generalizes to any system with the same Π groups (similarity), so one normalized chart covers a whole family of designs/sizes. Turbomachinery examples: blade loading and loss correlated against dimensionless groups like flow coefficient (φ=Cx/U), stage loading (ψ=Δh₀/U²), Reynolds and Mach numbers — designers use these so a result at one scale/speed transfers to another, and a compact set of dimensionless maps replaces a vast dimensional sweep. Recognizing that nondimensionalization is the route to efficient, generalizable studies — and naming the relevant Π groups — connects this tool to real design practice and to your scaling work (Part 8).</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Nondimensionalization &amp; scaling</span></h2>
+<p>Recasting equations in dimensionless form exposes the dominant terms and the small parameters that justify simplification.</p>
+
+<h3>3.1 The procedure</h3>
+<ol class="deriv">
+  <li>Choose characteristic scales for each variable (length L, time T, etc.) from the problem's physics.</li>
+  <li>Define dimensionless variables (x* = x/L, t* = t/T, …).</li>
+  <li>Substitute into the governing equations; collect the dimensionless groups that appear as coefficients.</li>
+  <li>Compare group magnitudes: large/small coefficients reveal dominant/negligible terms.</li>
+</ol>
+
+<h3>3.2 What scaling reveals</h3>
+<div class="keyres">Nondimensionalization turns "is this term important?" into "is its dimensionless coefficient large or small?" A term multiplied by a tiny dimensionless group can often be neglected (the basis of boundary-layer theory, lubrication theory, quasi-static approximations). It tells you <em>which simplification is justified and when</em> — converting modeling judgment into quantitative comparison.</div>
+
+<h3>3.3 Example — when is inertia negligible?</h3>
+<p>Nondimensionalizing the equation of motion, the inertia term carries a coefficient ~(ω/ω_n)² (forcing frequency / natural frequency, squared). When forcing is far below resonance this is tiny, justifying a <strong>quasi-static</strong> idealization — exactly the reasoning behind treating windmilling/manoeuvre loads as quasi-static, with the error estimable as that small group (FEA-advanced deep dive, dynamics).</p>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Estimate the error of treating a low-frequency load as quasi-static, using scaling.</summary><div class="qa-body">Nondimensionalize the structural equation of motion Mü+Ku=F: the inertia term's importance is set by the dimensionless ratio (ω/ω_n)², where ω is the forcing frequency and ω_n the relevant natural frequency. The quasi-static (static) solution drops the inertia term; the dynamic amplification factor is ≈ 1/(1−(ω/ω_n)²) ≈ 1 + (ω/ω_n)² for ω≪ω_n. So the relative error of the quasi-static idealization is ≈ (ω/ω_n)². For a windmilling/manoeuvre forcing at, say, ω/ω_n ~ 0.1, the error is ~1% — and conservative if you envelope. The caveat: this collapses if <em>any</em> structural mode falls near the forcing (ω→ω_n makes the factor blow up — resonance), so you must first check the modal map to confirm frequency separation. Producing the (ω/ω_n)² estimate from scaling — and stating the resonance caveat — is exactly how you'd justify a quasi-static assumption quantitatively, tying modeling to your split-case load cases.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Asymptotic &amp; perturbation methods</span></h2>
+<p>When a small parameter exists, asymptotic methods give accurate approximate solutions and reveal structure exact numerics can hide.</p>
+
+<h3>4.1 The idea</h3>
+<p>If the problem has a small parameter ε, expand the solution as a series u = u₀ + εu₁ + ε²u₂ + … and solve order by order. The leading term u₀ is the simplified (ε=0) problem; corrections capture the effect of the small physics. Cheap, insightful, and a sanity check on numerics.</p>
+
+<h3>4.2 Regular vs singular perturbation</h3>
+<ul>
+  <li><strong>Regular:</strong> setting ε=0 gives a well-posed reduced problem; the expansion is uniformly valid (e.g. weakly nonlinear oscillation).</li>
+  <li><strong>Singular:</strong> setting ε=0 loses the highest derivative (e.g. ε∇²u + … ), creating thin <strong>boundary layers</strong> where the neglected term matters; matched asymptotic expansions stitch an outer (bulk) and inner (boundary-layer) solution. This is the mathematical structure behind viscous boundary layers and thin-feature behavior.</li>
+</ul>
+
+<h3>4.3 Dominant balance</h3>
+<div class="keyres">A core technique: identify which terms in an equation balance each other in a given regime (by their scaled magnitudes), keep those, neglect the rest. Dominant balance turns a complicated equation into a tractable one valid in that regime — and tells you the regime's extent. It's scaling (Part 3) applied term-by-term.</div>
+
+<h3>4.4 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>What is a singular perturbation, and why does it produce a boundary layer? Give an engineering example.</summary><div class="qa-body">A perturbation is <strong>singular</strong> when the small parameter ε multiplies the <em>highest-order derivative</em>, so setting ε=0 reduces the order of the equation and loses the ability to satisfy all boundary conditions. To recover the lost BC, the solution develops a thin region — a <strong>boundary layer</strong> — where the neglected high-derivative term becomes important again (because gradients there are large enough, ~1/ε, to make ε×(derivative) order-one). Outside the layer the reduced (outer) solution holds; inside, an inner solution with a stretched coordinate captures the rapid variation, and matched asymptotics joins them. Engineering examples: viscous fluid flow (ε ~ 1/Re multiplies the viscous term; the boundary layer is the thin near-wall region — exactly why CFD needs boundary-layer meshes, DD-06 Part 8); thin elastic boundary layers near edges in shell theory; reaction–diffusion with fast reaction. Recognizing the "small parameter on the highest derivative ⇒ boundary layer" structure is the key insight, and it links modeling to meshing and to your thesis's transport physics.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Model reduction — dimensionality &amp; idealization</span></h2>
+<p>Reducing a model's dimensionality or degrees of freedom is the most common engineering simplification. Each reduction is justified by a scale separation.</p>
+
+<h3>5.1 Geometric idealizations</h3>
+<table>
+  <tr><th>Reduction</th><th>Valid when</th><th>Caution</th></tr>
+  <tr><td>3D → 2D plane stress</td><td>thin in one direction, in-plane loading</td><td>through-thickness stress lost</td></tr>
+  <tr><td>3D → 2D plane strain</td><td>very long in one direction (no strain there)</td><td>end effects ignored</td></tr>
+  <tr><td>3D → axisymmetric</td><td>geometry &amp; loading rotationally symmetric</td><td>non-axisymmetric loads need harmonic decomposition</td></tr>
+  <tr><td>Solid → shell/plate</td><td>thickness ≪ other dimensions</td><td>thick-shell/transverse-shear limits</td></tr>
+  <tr><td>Solid → beam</td><td>slender (length ≫ section)</td><td>warping, local effects lost</td></tr>
+  <tr><td>Distributed → lumped (mass-spring)</td><td>few dominant modes; low frequency</td><td>misses higher modes/wave effects</td></tr>
+</table>
+
+<h3>5.2 Symmetry</h3>
+<p>Exploit geometric + load + BC symmetry to model a fraction of the domain (a sector, half, quarter) with symmetry BCs — large cost savings. Caution: symmetric geometry with <em>non</em>-symmetric loads (or symmetry-breaking modes like buckling) invalidates it; cyclic symmetry handles rotationally periodic structures (bladed disks) with the right inter-sector phase conditions.</p>
+
+<h3>5.3 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>A bladed disk is cyclically symmetric. When can you model one sector, and when must you model the full wheel?</summary><div class="qa-body">You can model <strong>one sector</strong> with cyclic-symmetry boundary conditions when the geometry is rotationally periodic <em>and</em> the analysis respects that periodicity: e.g. computing natural frequencies/mode families (each mode has a harmonic index / nodal-diameter pattern that the sector model captures via complex inter-sector phase constraints), or steady loading that shares the symmetry. You must model the <strong>full wheel</strong> when symmetry is broken: (1) <strong>mistuning</strong> — real blade-to-blade variations break cyclic symmetry and can localize vibration energy, raising peak stress above the tuned (sector) prediction — a key HCF concern; (2) non-symmetric loading (e.g. a once-per-rev inlet distortion that doesn't match the sector pattern, though some can be handled by harmonic/Fourier decomposition across sectors); (3) symmetry-breaking instabilities. So: tuned modal/periodic analyses → sector with cyclic symmetry (cheap); mistuning, asymmetric excitation, or instability studies → full wheel. Knowing that mistuning forces a full-wheel (or statistical) model is the turbomachinery-savvy answer and connects modeling reduction to real HCF practice.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Modal &amp; data-driven reduced-order models</span></h2>
+<p>Reduce a large FE model to a few generalized coordinates — by physics (modes) or by data (POD). This links directly to the math deep dive's SVD.</p>
+
+<h3>6.1 Modal reduction</h3>
+<p>Project the dynamics onto the lowest few mode shapes (math/FEA-advanced deep dives): the millions-of-DOF system becomes a handful of decoupled modal oscillators (M-orthogonality decouples them). Retain modes to ~90% mass participation plus a static correction for truncated content. This is reduction by a <em>physics-given</em> basis.</p>
+
+<h3>6.2 Component Mode Synthesis (Craig–Bampton)</h3>
+<div class="keyres">CMS reduces each substructure to its boundary (interface) DOFs plus a few internal fixed-interface modes, then assembles the reduced substructures. It lets you build a compact model of a large assembly (the basis of "superelements") — model a complex system from reduced components. Know the name and that it splits boundary DOFs + internal modes.</div>
+
+<h3>6.3 POD / data-driven ROM</h3>
+<p>When no natural modal basis exists, take an SVD of simulation/experiment snapshots (math deep dive, Part 5): the leading left-singular vectors are the optimal low-dimensional basis (Eckart–Young optimality), and projecting the governing equations onto them gives a reduced model running orders of magnitude faster. <strong>Modal reduction is POD with a physics basis; POD is the data-driven generalization</strong> — saying this connects Parts 6 and the math SVD cleanly.</p>
+
+<h3>6.4 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>How are modal truncation and POD related, and how do you decide how many modes/POD vectors to keep?</summary><div class="qa-body">They're the same operation with different bases. <strong>Modal truncation</strong> projects the response onto eigenvectors of the K–M pair — a physics-given orthogonal basis ordered by frequency. <strong>POD</strong> projects onto the left-singular vectors of a snapshot matrix — a data-driven orthogonal basis ordered by captured energy (variance), optimal in the Eckart–Young sense (math deep dive, Part 5). For linear vibration the dominant POD modes of free-response snapshots essentially recover the low-frequency normal modes, so modal reduction is the physics-based special case of POD. <strong>How many to keep:</strong> for modes, retain until cumulative <em>mass participation</em> reaches ~90% per direction, plus a static/residual correction for truncated high-frequency content; for POD, retain until the cumulative <em>singular-value energy</em> Σᵢσᵢ²/Σσᵢ² reaches a threshold (e.g. 99%), i.e. the next singular value σ_{k+1} (the truncation error, Eckart–Young) is acceptably small. Both are convergence checks on the truncation — same logic, one in frequency/mass, one in singular-value energy. This unification is a strong, math-grounded answer.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Homogenization &amp; volume averaging — your thesis</span></h2>
+<p>Replacing a complex heterogeneous microstructure with an equivalent homogeneous medium — the mathematical heart of your M.Tech thesis (Whitaker volume averaging, validated vs Lasseux).</p>
+
+<h3>7.1 The scale-separation premise</h3>
+<div class="keyres">Homogenization is justified when there is a clear <strong>separation of scales</strong>: a microscale ℓ (pore/grain size) much smaller than the macroscale L (component size), ℓ ≪ L. Then macroscopic behavior can be described by <em>effective</em> properties obtained by averaging the microscale physics over a Representative Elementary Volume (REV) — large enough to be statistically representative, small enough to be a "point" at the macroscale.</div>
+
+<h3>7.2 The method of volume averaging (Whitaker)</h3>
+<ol class="deriv">
+  <li>Define a volume-averaging operator over the REV (e.g. the superficial/intrinsic average of a field).</li>
+  <li>Apply it to the microscale governing equations (e.g. transport/reaction in the pore space).</li>
+  <li>Use averaging theorems (which relate the average of a gradient to the gradient of the average plus interfacial integrals) to derive the macroscale equation.</li>
+  <li>The interfacial terms produce <strong>effective coefficients</strong> (effective diffusivity/permeability, dispersion) determined by solving a "closure problem" on the REV microstructure.</li>
+  <li>Result: a macroscale equation in averaged variables with effective properties — no need to resolve every pore.</li>
+</ol>
+<p>Your thesis built a volume-averaging solver for reactive transport in porous media and validated effective behavior against Lasseux et al. to under 0.5% — be ready to explain the scale-separation premise, the closure idea, and the validation honestly (including where the rigor ends).</p>
+
+<h3>7.3 The same idea elsewhere</h3>
+<p>Homogenization recurs as: effective elastic moduli of composites (representative-volume FE with periodic BCs), effective conductivity of heterogeneous media, and turbulence/dispersion closures. The unifying principle — average the resolved microscale to get macroscale effective properties, valid under scale separation — transfers across all of them.</p>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Explain the scale-separation requirement for homogenization and what happens when it's marginal. Tie it to your thesis.</summary><div class="qa-body">Homogenization replaces a heterogeneous microstructure with an effective homogeneous medium by averaging over a Representative Elementary Volume (REV). It's valid only when the microscale ℓ (pore/grain size) is much smaller than the macroscale L over which averaged quantities vary, ℓ≪L — this scale separation is what lets the REV be simultaneously "a point" macroscopically and "statistically representative" microscopically, so effective properties are well-defined and local. When separation is <strong>marginal</strong> (ℓ approaches L, or sharp macroscale gradients vary over a few microscale units — near boundaries, interfaces, or in thin regions), the REV average becomes size-dependent and non-local, effective properties lose meaning, and the homogenized equation mispredicts; you then need higher-order/non-local homogenization, gradient terms, or direct microscale resolution there. In my thesis (volume averaging for reactive transport in porous media, validated vs Lasseux to &lt;0.5%), this is exactly why validity hinges on the pore-to-domain scale ratio and why the closure problem is solved on a periodic REV; I can speak to the method and validation, while being honest that the full functional-analytic justification of the averaging theorems is beyond the thesis scope. This shows both ownership and calibrated honesty (the depth-limit discipline).</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Surrogate models &amp; physics-constrained approaches — your NDS &amp; ML work</span></h2>
+<p>When full simulation is too expensive for design loops, build a cheap approximation — but constrained by physics and bounded by a validity domain. This is your NDS scaling method and ML project.</p>
+
+<h3>8.1 The spectrum of surrogates</h3>
+<table>
+  <tr><th>Type</th><th>Built from</th><th>Your example</th></tr>
+  <tr><td>Physics-based scaling</td><td>dimensional analysis + known relations</td><td>NDS limits via scaling approach</td></tr>
+  <tr><td>Response surface / polynomial</td><td>DoE-sampled simulation runs</td><td>parametric design surrogates</td></tr>
+  <tr><td>Kriging / Gaussian process</td><td>sampled runs + uncertainty estimate</td><td>—</td></tr>
+  <tr><td>Machine learning (NN, trees)</td><td>large data sets</td><td>ML grain-boundary embrittlement</td></tr>
+</table>
+
+<h3>8.2 Physics-constrained vs purely data-driven</h3>
+<div class="keyres">A <strong>physics-based scaling</strong> surrogate (your NDS approach — deriving limits by scaling a known solution) is interpolatable, requires few or no new runs, and carries its validity domain explicitly from the physics. A <strong>data-driven</strong> surrogate (your ML project) is flexible but only as good as its data and must be bounded by an applicability domain and screened against physics. The two ends of a spectrum; the best engineering surrogates inject physics to reduce data needs and respect known limits.</div>
+
+<h3>8.3 The two failure modes (both about validity)</h3>
+<ul>
+  <li><strong>Extrapolation:</strong> a surrogate is trustworthy only inside its sampled/derived domain; outside it can be wildly wrong with no warning. Always define and enforce the applicability domain.</li>
+  <li><strong>Discontinuities:</strong> if the true response has kinks/jumps (contact status switching, mode crossing, buckling), a smooth surrogate fails there — segment the space or use classification + regression.</li>
+</ul>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>Contrast your NDS scaling approach with a data-driven ML surrogate: when is each appropriate, and what validity discipline do both need?</summary><div class="qa-body"><strong>NDS scaling (physics-based):</strong> derives limits by scaling a known/reference solution using dimensional reasoning and the governing relations. Appropriate when the underlying physics has a known functional form/similarity (so a few or zero new runs suffice), interpretability and certification-traceability matter, and the design space stays within the scaling's regime. Strengths: cheap, transparent, validity domain inherited from the physics. <strong>Data-driven ML surrogate:</strong> fits flexible functions to many simulation/experiment samples. Appropriate when the response is complex/high-dimensional with no clean analytic form, lots of data exist, and pure prediction (not mechanistic insight) is the goal. Strengths: flexibility; weaknesses: data-hungry, opaque, extrapolates badly. <strong>Shared validity discipline:</strong> both must define and enforce an <em>applicability domain</em> and never extrapolate beyond it; both must guard against the failure where the true response is discontinuous (contact/mode switches) that a smooth surrogate can't capture; the ML one additionally needs leakage-free, grouped train/test splits and physics-screening of predictions (your grain-boundary project's grouped-split lesson). The senior framing: surrogates are screening/acceleration tools with a bounded domain, not certifying oracles — physics-based when you can, data-driven when you must, validity-bounded always. This positions your NDS and ML work as two points on one principled spectrum.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Fidelity selection &amp; validity domains — the judgment</span></h2>
+<p>The senior-engineer payoff: choosing the right fidelity and knowing the limits of every model.</p>
+
+<h3>9.1 Fidelity should match the decision</h3>
+<div class="keyres">A simpler model is the <em>more correct</em> engineering choice when it answers the actual question within required confidence, its assumptions are verifiable and its error boundable (ideally conservative), it's auditable (a hand-checkable beam model can be trusted more than an opaque 3D run no one can verify), and it enables more iterations/sensitivity coverage. Excess fidelity adds unverifiable complexity, hides errors, and slows iteration.</div>
+
+<h3>9.2 The fidelity ladder</h3>
+<p>Use a cheap low-fidelity model (hand calc, beam/shell, lumped) for exploration and bounding, a high-fidelity model (3D nonlinear FE) for the chosen design point, and <em>reconcile</em> them where they overlap (they should agree in the regime where both are valid — a powerful cross-check). Disagreement flags an error or a regime boundary.</p>
+
+<h3>9.3 Always state the validity domain</h3>
+<p>Every model has a domain of applicability — load range, frequency range, temperature, regime (linear/elastic, scale-separated, sub-resonant). The mark of judgment is stating it explicitly and the residual uncertainty, then bounding conservatively. "Valid for ω ≪ first mode; small strain; rigid support assumption bounds stress within X% — conservative" is a methods-engineer's deliverable.</p>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>When is a simpler model the <em>more</em> correct engineering choice, not just the cheaper one?</summary><div class="qa-body">A simpler model is genuinely <em>more correct</em> — not merely cheaper — when: (1) it answers the actual decision within the required confidence, so the extra fidelity wouldn't change the decision; (2) its assumptions are <strong>verifiable</strong> and its error <strong>boundable</strong> (and ideally conservative), whereas a complex model may carry unverifiable idealizations whose errors you can't quantify; (3) it's <strong>auditable</strong> — a reviewer can hand-check a beam/shell or lumped model, building justified trust, while an opaque 3D nonlinear run that no one can independently verify may be precisely wrong (converged ≠ correct); (4) it enables more design iterations and sensitivity coverage, mapping the trade space better than one expensive point solution. The deeper point: fidelity should match the question, and unjustified fidelity <em>adds</em> sources of error (more assumptions, more numerical pitfalls, less transparency) rather than removing them. The disciplined approach is the fidelity ladder — cheap model to explore/bound, expensive model for the chosen point, reconcile where both are valid — with the validity domain and residual uncertainty stated. Articulating "simpler can be more correct because it's verifiable and bounds the error" is exactly the senior judgment the role wants, and it echoes the verification-vs-validation discipline.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis — modeling as the engineer's core skill</span></h2>
+<p>Tie the toolkit together and connect to your projects and the rest of the portal.</p>
+
+<h3>10.1 The modeling toolkit</h3>
+<div class="diagram"><pre>
+ PHYSICAL PROBLEM
+   │  dimensional analysis → governing Π groups (Part 2)
+   │  nondimensionalize → which terms dominate (Part 3)
+   │  asymptotics/dominant balance → justified simplification (Part 4)
+   │  reduce: geometry/symmetry/lumping (Part 5)
+   │         modal / POD-CMS for DOF reduction (Part 6)
+   │  homogenize if scale-separated (Part 7)  ── your thesis
+   │  surrogate if expensive (Part 8)         ── your NDS/ML
+   ▼
+ TRACTABLE MODEL — with stated VALIDITY DOMAIN (Part 9)
+   │  solve (other deep dives) → validate → decide
+</pre><div class="cap">FIG DD07-2 — THE MODELING TOOLKIT, ENDING IN A VALIDITY-BOUNDED MODEL.</div></div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Trace one theme — validity domain — across your thesis, NDS work, and ML project.</summary><div class="qa-body">"Validity domain" is the thread. <strong>Thesis (volume averaging):</strong> the homogenized model is valid only under scale separation ℓ≪L; near boundaries or sharp gradients the REV average breaks down (Part 7) — the domain is set by the pore-to-domain scale ratio. <strong>NDS scaling:</strong> the physics-based surrogate is valid only within the regime where the scaling relation/similarity holds; outside it, extrapolation is unjustified (Part 8) — the domain comes from the physics it's built on. <strong>ML grain-boundary project:</strong> the data-driven surrogate is valid only inside its training distribution (applicability domain), and the grouped train/test split exists to prevent leakage that would falsely extend the apparent domain (Part 8). In all three, the core discipline is identical: define where the model is trustworthy, enforce that boundary, and never extrapolate silently. Presenting these three projects as one principled stance on validity domains — homogenization, physics scaling, and ML as three regimes of the same idea — is a powerful, coherent narrative that shows modeling maturity across your whole portfolio.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>How does modeling judgment connect to verification &amp; validation and to being trusted on safety-relevant analyses?</summary><div class="qa-body">Modeling judgment is the front end of V&V. <strong>Verification</strong> ("solving the equations right") presumes you've chosen sound equations; <strong>validation</strong> ("solving the right equations") is precisely a test of your modeling choices against reality. The modeling discipline from this module — explicit assumptions, stated validity domains, fidelity matched to the decision, conservative bounding of the dominant uncertainty (BCs/material/loads) — is what makes an analysis <em>trustworthy</em>: a reviewer can see what was assumed, why it's valid here, and how the residual uncertainty is bounded. For safety-relevant work this is decisive: you don't sign off on what you can't substantiate; you state the validity domain and margin, verify the numerics, validate against data where possible, and escalate honestly where the model's domain is exceeded. The same judgment that picks a simpler-but-auditable model (Part 9) is what lets others trust your tools and results — connecting this module directly to the V&V deep dive and to the methods-engineer/safety-culture positioning that is the core of your candidacy.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-07</b>If you can apply Buckingham Pi, nondimensionalize to justify a quasi-static assumption, explain homogenization's scale-separation premise (your thesis), contrast physics-based vs data-driven surrogates (your NDS/ML work), and argue when simpler is more correct, you have interview-grade modeling command — and it ties your whole portfolio together. Next: <a href="deep-cs.html">Programming &amp; CS basics</a> &amp; the remaining deep dives. Quick-reference summary: <a href="mod-modeling.html">MOD-07</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

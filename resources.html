@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resources & References — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DOC<b>REF-00</b></div>
+    <div class="tb-cell">PRIORITY<b>Reference</b></div>
+    <div class="tb-cell">USE<b>Throughout — depth on demand</b></div>
+    <div class="tb-cell">RULE<b>Primary sources &gt; videos &gt; blogs</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Reference</span>
+    <h1>Resources &amp; references</h1>
+    <p>Curated, not exhaustive — the few sources actually worth your 12 weeks, mapped to modules. Don't read these cover to cover; use them to go deep exactly where a module flags a gap. Implement-as-you-read beats passive reading every time.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<div class="tip"><b>HOW TO USE THIS LIST</b>For each module you're studying, open its block here, pick the ONE primary source, and read only the chapters the module references — then code something from it. Books are depth-on-demand, not a syllabus. Free/online sources are flagged <span class="badge">FREE</span>.</div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Mathematics (MOD-01)</span></h2>
+<ul>
+  <li><strong>Gilbert Strang — <em>Introduction to Linear Algebra</em></strong> + MIT 18.06 lectures <span class="badge">FREE</span> (ocw.mit.edu / YouTube). The canonical intuition-first linear algebra; watch the eigenvalue, SVD, and positive-definiteness lectures specifically. <em>This is your single highest-ROI math resource.</em></li>
+  <li>Kreyszig — <em>Advanced Engineering Mathematics</em>: broad reference for PDEs classification, vector calculus, tensors — dip in by topic.</li>
+  <li>Gelfand &amp; Fomin — <em>Calculus of Variations</em> (Dover, cheap): the functional/Euler–Lagrange foundation behind the weak form and Ritz; read ch. 1.</li>
+  <li>For tensors with a mechanics flavor: any continuum-mechanics text's tensor chapter (e.g., Holzapfel ch. 1) — skim for transformation rules and invariants.</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Numerical methods (MOD-02)</span></h2>
+<ul>
+  <li><strong>Michael Heath — <em>Scientific Computing: An Introductory Survey</em></strong>: the best single book for your needs — floating point, linear systems, eigenproblems, quadrature, ODEs, all at the right level. Primary source for this module.</li>
+  <li>Trefethen &amp; Bau — <em>Numerical Linear Algebra</em>: beautiful, deeper on conditioning, QR, iterative methods; read the conditioning and CG lectures if you want elegance.</li>
+  <li>Golub &amp; Van Loan — <em>Matrix Computations</em>: the reference (not cover-to-cover) for sparse factorization, fill-in, Krylov methods — consult by topic.</li>
+  <li>Saad — <em>Iterative Methods for Sparse Linear Systems</em> <span class="badge">FREE</span> (author's site): definitive on CG/GMRES/preconditioning if you go deep.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">FEA — core &amp; advanced (MOD-03, MOD-04)</span></h2>
+<ul>
+  <li><strong>Thomas J.R. Hughes — <em>The Finite Element Method: Linear Static and Dynamic FE Analysis</em></strong> (Dover, cheap): the rigorous foundation — weak forms, isoparametric elements, integration, dynamics. Your primary depth source; dense but authoritative.</li>
+  <li>Cook, Malkus, Plesha &amp; Witt — <em>Concepts and Applications of FEA</em>: more practitioner-friendly; excellent on element pathologies (locking, hourglassing), modeling guidance. Great complement to Hughes.</li>
+  <li>K.J. Bathe — <em>Finite Element Procedures</em> + Bathe's MIT lectures <span class="badge">FREE</span> (YouTube/MIT OCW): superb on nonlinear, dynamics, contact, solution methods. Watch the nonlinear and contact lectures for MOD-04.</li>
+  <li><strong>Nonlinear specifically:</strong> Simo &amp; Hughes — <em>Computational Inelasticity</em> (radial return, consistent tangent — the source for your UMAT math); Wriggers — <em>Computational Contact Mechanics</em> (contact enforcement); Crisfield — <em>Non-linear FEA of Solids and Structures</em> (arc-length, practical nonlinear).</li>
+  <li>Belytschko, Liu &amp; Moran — <em>Nonlinear Finite Elements for Continua and Structures</em>: explicit dynamics, large deformation — for the dynamics depth.</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Computational geometry (MOD-05)</span></h2>
+<ul>
+  <li><strong>Piegl &amp; Tiller — <em>The NURBS Book</em></strong>: THE reference; chapters 1–5 give Bézier/B-spline/NURBS with portable pseudocode (de Casteljau, Cox–de Boor, knot insertion). Implement directly from it in your Week 8 katas. Primary source.</li>
+  <li>Farin — <em>Curves and Surfaces for CAGD</em>: gentler, more geometric intuition; good first pass before Piegl &amp; Tiller.</li>
+  <li>de Berg, Cheong, van Kreveld &amp; Overmars — <em>Computational Geometry: Algorithms and Applications</em>: predicates, convex hulls, Delaunay/Voronoi, spatial structures. The algorithms half of the module.</li>
+  <li>Shewchuk — "Robust Adaptive Floating-Point Geometric Predicates" <span class="badge">FREE</span> (author's CMU page): the exact-predicates source; read the intro for the robustness culture.</li>
+  <li>Optional depth: Patrikalakis &amp; Maekawa — <em>Shape Interrogation for Computer Aided Design</em> <span class="badge">FREE</span> (MIT) for intersections/projections.</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Mesh generation (MOD-06)</span></h2>
+<ul>
+  <li><strong>Frey &amp; George — <em>Mesh Generation: Application to Finite Elements</em></strong>: the comprehensive reference — Delaunay, advancing front, quality, optimization. Primary source.</li>
+  <li>Steven Owen — "A Survey of Unstructured Mesh Generation Technology" <span class="badge">FREE</span> (paper): the best single overview; read it whole, it's compact and exactly your level.</li>
+  <li>Shewchuk — Delaunay refinement notes &amp; the Triangle library docs <span class="badge">FREE</span>: clearest explanation of Ruppert refinement; Triangle's source is readable.</li>
+  <li>Thompson, Soni &amp; Weatherill (eds.) — <em>Handbook of Grid Generation</em> <span class="badge">FREE</span> sections online: structured/elliptic generation depth.</li>
+  <li>For hex-meshing reality: Blacker et al. retrospectives and the CUBIT/Sculpt documentation <span class="badge">FREE</span> — the honest state of the art.</li>
+</ul>
+
+<h2 id="s6"><span class="secno">§6</span><span class="sec-title">Mathematical modeling (MOD-07)</span></h2>
+<ul>
+  <li>Lin &amp; Segel — <em>Mathematics Applied to Deterministic Problems in the Natural Sciences</em>: the classic on scaling, nondimensionalization, model reduction. Read the scaling chapters.</li>
+  <li>Barenblatt — <em>Scaling, Self-similarity, and Intermediate Asymptotics</em>: deeper on dimensional analysis (skim — dense).</li>
+  <li>Howison — <em>Practical Applied Mathematics: Modelling and Computation</em>: approachable modeling-as-craft.</li>
+  <li>Craig &amp; Bampton (1968) original paper <span class="badge">FREE</span>: short, readable, the CMS source. For homogenization: Whitaker — <em>The Method of Volume Averaging</em> (your thesis foundation).</li>
+</ul>
+
+<h2 id="s7"><span class="secno">§7</span><span class="sec-title">Python, CS &amp; software (MOD-08, MOD-09)</span></h2>
+<ul>
+  <li><strong>Official Python tutorial</strong> <span class="badge">FREE</span> (docs.python.org/3/tutorial) + <strong>NumPy "absolute beginners" &amp; broadcasting docs</strong> <span class="badge">FREE</span>: start here, don't buy a course you won't finish.</li>
+  <li>Wes McKinney — <em>Python for Data Analysis</em> <span class="badge">FREE</span> (author's site, 3rd ed.): ch. 4 (NumPy) is the practical core you need.</li>
+  <li>Practice: <strong>Exercism Python track</strong> and <strong>Project Euler</strong> <span class="badge">FREE</span> for reps; but your FEM/geometry katas (MOD-08 §4) matter more than generic puzzles.</li>
+  <li>CS basics: <em>Problem Solving with Algorithms and Data Structures using Python</em> (Miller &amp; Ranum) <span class="badge">FREE</span> online; Harvard CS50x <span class="badge">FREE</span> for gaps; for complexity intuition, any "Big-O" primer.</li>
+  <li>Git: <strong><em>Pro Git</em></strong> <span class="badge">FREE</span> (git-scm.com/book), chapters 1–3 only. C++ awareness: learncpp.com <span class="badge">FREE</span> (skim the memory/pointers/RAII sections); know pybind11 exists.</li>
+  <li>SciPy: the SciPy Lecture Notes <span class="badge">FREE</span> (lectures.scientific-python.org) — sparse, optimize, interpolate, all in one place.</li>
+</ul>
+
+<h2 id="s8"><span class="secno">§8</span><span class="sec-title">Structures, fatigue &amp; fracture (MOD-10)</span></h2>
+<ul>
+  <li><strong>Norman Dowling — <em>Mechanical Behavior of Materials</em></strong>: the single best refresher for fatigue (stress-life, strain-life, mean-stress, rainflow) AND fracture basics. Primary source for this module.</li>
+  <li>T.L. Anderson — <em>Fracture Mechanics: Fundamentals and Applications</em>: LEFM/EPFM, J-integral, crack growth — read ch. 2 and the fatigue-crack-growth chapter for your FRANC3D depth.</li>
+  <li>Suresh — <em>Fatigue of Materials</em>: deeper fatigue/short-crack/closure mechanisms if you want it.</li>
+  <li>Shigley's <em>Mechanical Engineering Design</em>: bolted joints, stress concentration charts (Peterson) — quick reference for the joint mechanics.</li>
+  <li>Newman–Raju surface-crack SIF solutions (papers) <span class="badge">FREE</span>: the handbook cases to validate FE SIFs against.</li>
+</ul>
+
+<h2 id="s9"><span class="secno">§9</span><span class="sec-title">V&amp;V, QA &amp; testing (MOD-11)</span></h2>
+<ul>
+  <li><strong>Oberkampf &amp; Roy — <em>Verification and Validation in Scientific Computing</em></strong>: the definitive text; read ch. 1–2 for vocabulary and the V&amp;V philosophy. Primary source.</li>
+  <li>Roache — <em>Verification and Validation in Computational Science and Engineering</em>: MMS and GCI, the practical how-to; the source for grid convergence index.</li>
+  <li>ASME V&amp;V 10 (solid mechanics) &amp; V&amp;V 20 (CFD) standards — know they exist and what they cover.</li>
+  <li>pytest "Getting Started" docs <span class="badge">FREE</span> (docs.pytest.org); NAFEMS benchmark problems (membership/library) for verification cases.</li>
+</ul>
+
+<h2 id="s10"><span class="secno">§10</span><span class="sec-title">Your projects — source-adjacent reading</span></h2>
+<ul>
+  <li><strong>Phase-field fracture</strong> (<a href="proj-thesis.html">PRJ-05</a>): Bourdin, Francfort &amp; Marigo foundational papers; Miehe, Welschinger &amp; Hofacker (2010) on the staggered/monolithic schemes and the tension–compression split — the papers your thesis built on. Ambrosio–Tortorelli for the Γ-convergence origin.</li>
+  <li><strong>Computational inelasticity / UMAT</strong>: Simo &amp; Hughes (above) is the radial-return + consistent-tangent source; the ABAQUS UMAT documentation for the interface contract (DDSDDE, SDV).</li>
+  <li><strong>Crack growth / FRANC3D</strong> (<a href="proj-franc3d.html">PRJ-03</a>): the FRANC3D theory/reference manual; interaction-integral (M-integral) papers (Yau, Wang &amp; Chen); Newman–Raju for validation.</li>
+  <li><strong>Surrogate/ML</strong> (<a href="proj-ml.html">PRJ-06</a>): scikit-learn user guide <span class="badge">FREE</span> (the pipeline/cross-validation/leakage sections); for honest framing, any "physics-informed / physics-constrained surrogate" review.</li>
+</ul>
+
+<h2 id="s11"><span class="secno">§11</span><span class="sec-title">A note on how to read for interviews</span></h2>
+<ul>
+  <li><strong>Depth-on-demand, not completeness.</strong> You have 12 weeks and ~250 hours — spread across these, that's a chapter here, a lecture there, plus heavy coding. Reading everything is impossible and unnecessary; the modules already distill the interview-relevant core.</li>
+  <li><strong>Implement what you read.</strong> A page of Hughes you've coded (a B-matrix, a Gauss rule) sticks; a chapter you've only read evaporates under interview pressure.</li>
+  <li><strong>Primary sources for claims you'll make.</strong> If a project page says you'll discuss the consistent tangent, having seen Simo &amp; Hughes' actual derivation once means you can speak from understanding, not memorization — exactly what the hardest questions test (<a href="bank-hardest.html">QB-03</a>).</li>
+  <li><strong>Track to the plan.</strong> The <a href="index.html">dashboard</a> 12-week schedule tells you which module (and thus which resources) to touch each week. Follow it; resist the urge to rabbit-hole.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

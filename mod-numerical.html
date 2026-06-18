@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numerical Techniques — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-02</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">SCHEDULE<b>Weeks 3–4, 7</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~35 h</b></div>
+    <div class="tb-cell">FEEDS<b>MOD-03, 04 · all coding rounds</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Numerical techniques</h1>
+    <p>The machinery under every solver button you've ever pressed. Methods interviews live here. Each section ends with a "code it" task — those tasks <em>are</em> the module.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-numerical.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Numerical techniques (DD-02)</b>
+  <span>10-part full treatment — floating point, Newton, direct/iterative solvers, quadrature, eigensolvers, time integration &amp; CFL, optimization. Self-contained.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Floating point, errors, conditioning, stability</span></h2>
+<ul>
+  <li>IEEE-754 double: ~16 significant digits; machine epsilon ≈ 2.2×10⁻¹⁶. Floats are a finite lattice — <code>0.1+0.2 ≠ 0.3</code>.</li>
+  <li><strong>Catastrophic cancellation:</strong> subtracting nearly equal numbers destroys relative accuracy. Classic: quadratic formula with b² ≫ 4ac → use the stable variant x₁ = q/a with q = −(b + sign(b)√(b²−4ac))/2.</li>
+  <li><strong>Truncation vs round-off error.</strong> Truncation: from approximating math (e.g., finite difference O(h²)). Round-off: from finite precision. They trade off — too-small h in finite differences makes round-off dominate. This U-shaped total-error curve is a beloved interview sketch.</li>
+  <li><strong>Problem conditioning</strong> (property of the problem) vs <strong>algorithm stability</strong> (property of the method). A stable algorithm on an ill-conditioned problem still gives poor answers; an unstable algorithm ruins even a well-conditioned one (e.g., Gaussian elimination without pivoting).</li>
+</ul>
+<p><strong>Code it (Wk 3, 30 min):</strong> demonstrate cancellation by computing (1−cos x)/x² near x=10⁻⁸ both naively and via the half-angle identity.</p>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Root finding &amp; nonlinear equations</span></h2>
+<table>
+  <tr><th>Method</th><th>Convergence</th><th>Needs</th><th>Failure modes</th></tr>
+  <tr><td>Bisection</td><td>Linear (1 bit/iter)</td><td>Bracket with sign change</td><td>Slow; can't find even-multiplicity roots</td></tr>
+  <tr><td>Newton–Raphson</td><td>Quadratic near root</td><td>f′; good start</td><td>Diverges from poor start; cycles; f′≈0; multiplicity halves rate</td></tr>
+  <tr><td>Secant</td><td>Superlinear (≈1.618)</td><td>Two starts, no derivative</td><td>Same brittleness as NR</td></tr>
+  <tr><td>Hybrid (Brent)</td><td>Superlinear, guaranteed</td><td>Bracket</td><td>The "use in production" answer</td></tr>
+</table>
+<p><strong>Quadratic convergence, the 2-line proof sketch:</strong> Taylor f(r)=0 about xₙ ⇒ eₙ₊₁ ≈ (f″/2f′)·eₙ². Error squares each step — 10⁻² → 10⁻⁴ → 10⁻⁸.</p>
+<div class="note"><b>YOUR BRIDGE</b>Every nonlinear static solve you ran (split-case contact + plasticity) is multidimensional Newton: R(u)=F_int(u)−F_ext=0, iterate K_T Δu = −R. ANSYS "convergence plots" you stared at are ‖R‖ histories. Line search and the bisection of load steps (auto time-stepping cutbacks) are globalization strategies for Newton. Say this unprompted — it's your strongest "I've lived this" card.</div>
+<p><strong>Code it (Wk 3):</strong> bisection + NR + secant on f(x)=x³−2x−5; print errors per iteration; verify quadratic vs linear rates on a log plot.</p>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Interpolation &amp; approximation</span></h2>
+<ul>
+  <li>Lagrange &amp; Newton forms of the unique degree-n interpolant; barycentric form for stability.</li>
+  <li><strong>Runge phenomenon:</strong> high-degree interpolation on equispaced points oscillates wildly at the ends. Fixes: Chebyshev nodes, or <strong>piecewise</strong> low-order interpolation — which is exactly what FE shape functions and splines are. This is the conceptual mother of both FEM and <a href="mod-geometry.html">B-splines</a>.</li>
+  <li>Cubic splines: C² piecewise cubics; natural/clamped end conditions; banded tridiagonal system to solve.</li>
+  <li>Least squares: overdetermined Ax≈b ⇒ normal equations AᵀAx=Aᵀb (conditioning squared — prefer QR/SVD). Your PW812 NDS "scaling approach" was, at heart, a fitted approximation — be ready to frame it that way.</li>
+</ul>
+<p><strong>Code it:</strong> Lagrange interpolation of Runge's 1/(1+25x²) with 11 equispaced vs Chebyshev nodes; plot both.</p>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Direct linear solvers</span></h2>
+<ul>
+  <li><strong>LU with partial pivoting</strong>: O(n³/3) dense. Pivoting for stability (avoid tiny pivots), not just zero-avoidance.</li>
+  <li><strong>Cholesky</strong> A=LLᵀ for SPD: half the work and storage, no pivoting needed — why FE codes detect SPD and use it.</li>
+  <li><strong>Sparsity:</strong> FE matrices have O(n) nonzeros (bounded nodal connectivity). Direct sparse solvers (multifrontal — e.g., ANSYS sparse, MUMPS, PARDISO) reorder (minimum degree / nested dissection) to limit <strong>fill-in</strong>; factor cost roughly O(n²) for 3D problems, memory often the binding constraint — the reason your 10M-DOF submodels ate RAM.</li>
+  <li>Banded/skyline and the old frontal method: historically why node numbering mattered.</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Iterative solvers &amp; preconditioning</span></h2>
+<ul>
+  <li>Stationary methods: Jacobi, Gauss–Seidel, SOR — splitting A=M−N, iterate Mx⁽ᵏ⁺¹⁾=Nx⁽ᵏ⁾+b; converge iff spectral radius ρ(M⁻¹N)&lt;1. Now mostly smoothers inside multigrid.</li>
+  <li><strong>Conjugate Gradient</strong> (SPD only): minimizes energy norm over growing Krylov spaces; ≤ n steps exactly, in practice iterations ∝ √κ. Memory O(n) — why PCG handles models too big for direct factorization.</li>
+  <li><strong>Preconditioning:</strong> solve M⁻¹Ax=M⁻¹b with M≈A, cheap to apply. Jacobi (diagonal), incomplete Cholesky/ILU, multigrid as preconditioner. ANSYS PCG ≈ CG + proprietary preconditioner.</li>
+  <li>Non-symmetric systems: GMRES (restarts trade memory vs robustness), BiCGStab.</li>
+  <li><strong>The classic question — "sparse direct or PCG?"</strong> Direct: robust, great for many RHS (multiple load cases!), shells/ill-conditioned; cost = memory/fill. Iterative: scales to huge 3D solid models, parallel-friendly; cost = sensitivity to conditioning (contact penalties hurt), no free multiple-RHS. Bonus point: re-use of factorization across your many load cases (HCF, windmilling, manoeuvre, HLSD) is why direct often won on the split-case.</li>
+</ul>
+<p><strong>Code it (Wk 4):</strong> CG from scratch on a 1D Laplacian (tridiagonal, n=1000); plot residual history with and without Jacobi preconditioning.</p>
+
+<h2 id="s6"><span class="secno">§6</span><span class="sec-title">Numerical integration (quadrature)</span></h2>
+<ul>
+  <li>Newton–Cotes (trapezoid O(h²), Simpson O(h⁴)) — equispaced, degree-limited.</li>
+  <li><strong>Gauss–Legendre:</strong> n points integrate degree 2n−1 exactly. Points = roots of Legendre polynomials; optimal because both nodes and weights are free.</li>
+  <li><strong>Derive 2-point Gauss on [−1,1]</strong> (a perennial interview favorite): impose exactness for 1, x, x², x³ with symmetric points ±ξ, equal weights w: 2w=2 ⇒ w=1; 2wξ²=2/3 ⇒ ξ=1/√3. Done in four lines — rehearse it.</li>
+  <li>In FEA: integrate ∫BᵀCB |J| dξ. Polynomial order ↑ with distortion (|J| non-constant) ⇒ "full" integration is exact only for undistorted elements. Reduced integration: cheaper, softens overly stiff elements, but rank-deficient K elements ⇒ <strong>hourglass modes</strong> (see <a href="mod-fea-core.html">FEA core §5</a>).</li>
+</ul>
+<p><strong>Code it:</strong> 1-, 2-, 3-point Gauss on ∫₀¹ eˣ; verify error orders.</p>
+
+<h2 id="s7"><span class="secno">§7</span><span class="sec-title">Eigenvalue algorithms</span></h2>
+<ul>
+  <li>Power iteration → dominant eigenpair; inverse iteration with shift → eigenpair nearest the shift (this is how you find modes "near 3000 Hz").</li>
+  <li>QR algorithm: the dense workhorse (all eigenvalues).</li>
+  <li><strong>Lanczos</strong> (symmetric, sparse): builds a Krylov tridiagonal whose eigenvalues approximate extremal ones — the default "Block Lanczos" you clicked in ANSYS modal. Subspace iteration: the older alternative.</li>
+  <li>Generalized problem Kv=λMv: shift-invert (K−σM)⁻¹M; sturm sequence checks that no modes were missed (ANSYS reports this!).</li>
+</ul>
+<div class="tip"><b>INTERVIEW GOLD</b>"When I ran Block Lanczos for the split-case HCF modes, the solver does shift-invert Lanczos on the K–M pencil; the Sturm check confirms no missed modes in the band." One sentence, instantly differentiating.</div>
+
+<h2 id="s8"><span class="secno">§8</span><span class="sec-title">ODE integration &amp; structural dynamics</span></h2>
+<ul>
+  <li>Forward Euler (explicit, conditionally stable), Backward Euler (implicit, A-stable, dissipative), trapezoidal/Crank–Nicolson (A-stable, 2nd order), RK4 (explicit, 4th order).</li>
+  <li><strong>Stiff ODEs:</strong> widely separated time scales force tiny explicit steps for stability (not accuracy) ⇒ implicit methods win. Stability region picture: explicit Euler's |1+hλ|≤1 disc vs implicit Euler's whole left half-plane.</li>
+  <li><strong>Structural dynamics:</strong> Newmark-β (γ=½, β=¼ → average acceleration: unconditionally stable, 2nd order, no numerical damping; β=0 → central difference: explicit). HHT-α adds controllable high-frequency dissipation — useful when contact chatter pollutes response.</li>
+  <li><strong>Explicit vs implicit FE dynamics:</strong> explicit (LS-DYNA-style): no K factorization, lumped M, stable step Δt ≤ ℓ_min/c (CFL — smallest element dictates cost!), ideal for impact/blade-out; implicit: large steps, equilibrium iterations each step, ideal for slow transients. Your windmilling load case is the perfect anchor: quasi-static/implicit treatment of a fundamentally dynamic scenario — be ready to discuss that choice.</li>
+</ul>
+<p><strong>Code it (Wk 7):</strong> SDOF oscillator with forward Euler, backward Euler, Newmark average-acceleration; show energy drift/decay/conservation.</p>
+
+<h2 id="s9"><span class="secno">§9</span><span class="sec-title">Optimization awareness (Nice-to-have)</span></h2>
+<ul>
+  <li>Gradient descent vs Newton vs quasi-Newton (BFGS); line search (Armijo) and trust regions — vocabulary shared with nonlinear FE solvers.</li>
+  <li>Constrained: KKT conditions, penalty vs Lagrange multipliers — <em>the same dichotomy as contact enforcement</em>; saying that earns points.</li>
+  <li>Adjoint methods: gradient of one objective w.r.t. millions of parameters at the cost of ~one extra solve — the engine of shape/topology optimization. Know the claim; don't bluff the derivation.</li>
+</ul>
+
+<h2 id="whiteboard"><span class="secno">§10</span><span class="sec-title">Whiteboard example</span></h2>
+<div class="note"><b>TASK</b>"Your colleague's nonlinear thermal-stress run diverges at 60% load. Whiteboard the Newton process and give me a triage plan."</div>
+<ol>
+  <li>Draw R(u)=F_int−F_ext; Newton: K_T Δu=−R; sketch f vs u with a snap/limit point.</li>
+  <li>Diagnose categories: (a) genuine instability (limit point → arc-length needed); (b) contact status chatter (damp/stabilize, smaller steps); (c) material non-convergence at Gauss points (return-mapping issues, rate effects); (d) bad tangent (unsymmetric needed for friction); (e) load too coarse (cutbacks/substeps).</li>
+  <li>Triage order: read which residual fails (force vs displacement vs contact), check last converged state for localized plasticity/contact flicker, halve load increment, enable line search, then escalate to arc-length or stabilization with documented energy ratio.</li>
+</ol>
+<p>This maps one-to-one onto your actual split-case debugging — tell it as a story you've lived.</p>
+
+<h2 id="qa"><span class="secno">§11</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why does 0.1 + 0.2 ≠ 0.3 in floating point?</summary><div class="qa-body">Binary floats can't represent 0.1 or 0.2 exactly (repeating binary fractions); each is rounded to the nearest double, and the sum rounds again, landing ~5×10⁻¹⁷ off. Consequence for engineering code: never compare floats with ==; use tolerances — and note this is the same reason CAD kernels need geometric tolerances (<a href="mod-geometry.html">Geometry §6</a>).</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Newton–Raphson vs bisection — when each?</summary><div class="qa-body">Bisection: guaranteed with a bracket, slow, derivative-free — good for robust scalar problems. NR: quadratic but needs derivative and a decent start; the only practical choice in n dimensions (FE equilibrium). Production scalar answer: Brent (bisection's safety + secant's speed). Strong close: "ANSYS's nonlinear solution is NR with line search and adaptive load incrementation as globalization."</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Why does FEA use Gauss quadrature instead of, say, Simpson's rule?</summary><div class="qa-body">Element integrands are (mapped) polynomials; Gauss is optimal for polynomials — n points nail degree 2n−1, so 2×2 Gauss exactly integrates an undistorted Q4 stiffness. Fewer points = fewer constitutive evaluations, which dominate cost in nonlinear runs (each Gauss point runs the return mapping!). Simpson needs more points for the same degree and its equispaced points have no optimality. Add: distortion makes |J| non-polynomial ⇒ "full" integration is conventionally adequate, not exact.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Explain preconditioning to a smart non-specialist.</summary><div class="qa-body">CG's effort grows with how "stretched" the problem's energy landscape is (condition number). A preconditioner is an approximate, cheap-to-apply inverse M⁻¹ that reshapes the landscape closer to a sphere before iterating — same solution, far fewer iterations. Spectrum of choices: diagonal (Jacobi, nearly free, mild), incomplete factorization (stronger), multigrid (near-optimal for elliptic problems). Tradeoff axis: setup+apply cost vs iteration reduction.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>What limits the timestep in explicit dynamics?</summary><div class="qa-body">CFL/Courant: the stress wave must not cross an element in one step, Δt ≤ ℓ_min / c with c=√(E/ρ) (dilatational speed in 3D). One sliver element throttles the whole model — hence mass scaling (add density to tiny elements; must report added-mass %) and the premium on mesh quality. Implicit methods (Newmark average acceleration) have no such limit — Δt chosen for accuracy instead.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Why does CG require SPD, and what breaks otherwise?</summary><div class="qa-body">CG is derived as minimization of the quadratic φ(x)=½xᵀAx−bᵀx, whose minimum solves Ax=b only when A is SPD; the algorithm's short recurrences rely on the A-inner-product ⟨u,v⟩_A=uᵀAv being a genuine inner product. Indefinite/unsymmetric A: "energy norm" isn't a norm, conjugacy collapses, division by pᵀAp can hit zero, divergence. Remedies: MINRES (symmetric indefinite), GMRES/BiCGStab (unsymmetric — e.g., frictional contact tangents).</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Sketch how Lanczos finds the lowest modes of Kv=λMv.</summary><div class="qa-body">Shift-invert: work with A=(K−σM)⁻¹M so eigenvalues near σ map to extremal ones. Lanczos builds an M-orthogonal Krylov basis where A becomes a small tridiagonal T; Ritz pairs of T approximate extremal eigenpairs rapidly. Practicalities interviewers love: one sparse factorization of (K−σM) reused every iteration; loss of orthogonality requires reorthogonalization (block versions help — "Block Lanczos"); Sturm sequence count on the factorization certifies no modes missed in the band.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Design a solver strategy for a 20M-DOF nonlinear contact model with 15 load cases.</summary><div class="qa-body">Decompose the question: (1) Nonlinearity ⇒ each load case is its own Newton sequence — factorization reuse across cases mostly evaporates, unlike linear multi-RHS. (2) Size: 20M DOF direct factorization is memory-extreme (likely hundreds of GB; distributed multifrontal possible but costly) ⇒ lean PCG/AMG-preconditioned iterative — but contact penalties degrade conditioning, so penalty scaling discipline or augmented Lagrange matters. (3) Hybrid pragmatics: substructure/CMS the far-field linear region, keep nonlinear contact zone condensed problem small enough for direct — i.e., your submodelling instinct formalized. (4) Parallel layout, restart files, and convergence-criteria consistency across cases for comparability. The point isn't one right answer; it's structured tradeoff reasoning.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Your finite-difference gradient check disagrees with the analytic gradient at 1e-3 relative error. Acceptable?</summary><div class="qa-body">Depends on h: FD error ≈ truncation O(h) or O(h²) + round-off O(ε/h). Optimal central-difference h~ε^{1/3}≈6e-6 gives best achievable ≈1e-10 relative for smooth functions — so 1e-3 is suspicious unless the function is noisy, non-smooth (contact! abs()! table lookups!), or h was poorly chosen. Protocol: sweep h over decades, plot error — V-shape with minimum near theory ⇒ implementation fine; flat plateau at 1e-3 ⇒ real bug or non-smoothness. This question screens for whether you actually verify code — connect to <a href="mod-vv.html">V&amp;V</a>.</div></details>
+
+<h2 id="links"><span class="secno">§12</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Used by: <a href="mod-fea-core.html">FEA core</a> (quadrature, solvers), <a href="mod-fea-advanced.html">Advanced FEA</a> (Newton, time integration), <a href="mod-geometry.html">Geometry</a> (robust predicates ← floating point).</li>
+  <li>Books: Heath, <em>Scientific Computing</em> (best single fit); Trefethen &amp; Bau, <em>Numerical Linear Algebra</em> (solver depth); Golub &amp; Van Loan for reference. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

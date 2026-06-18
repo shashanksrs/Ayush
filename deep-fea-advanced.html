@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nonlinear &amp; Advanced FEA — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-04 · from MOD-04</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~16–18 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Nonlinear &amp; advanced FEA — deep dive</h1>
+    <p>The three nonlinearities (geometric, material, contact), the algorithms that solve them (Newton, radial return, arc-length), dynamics, and fracture/fatigue in FE. This is where your thesis (phase-field UMAT) and your split-case/FRANC3D work live. Builds on the <a href="deep-numerical.html">numerical deep dive</a> (Newton, time integration) and <a href="deep-fea-core.html">FEA core</a>. Study only this for advanced-FEA depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>This module is unusually tied to your résumé — the radial-return/consistent-tangent Part (4), the contact Part (5), the solution-strategy Part (6), and the fracture Part (8) map directly onto your UMAT, split-case, and FRANC3D work. Study those four hardest and rehearse the project links aloud.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">The three nonlinearities &amp; the Newton framework</span></h2>
+<p>Linear FEA assumes small strains, linear elastic material, and fixed boundary conditions — so Ku=f, solved once. Break any of those and the problem becomes nonlinear: K depends on u, and you must iterate.</p>
+
+<h3>1.1 Where nonlinearity comes from</h3>
+<table>
+  <tr><th>Type</th><th>Source</th><th>Examples in your work</th></tr>
+  <tr><td>Geometric</td><td>large displacements/rotations/strains; stress stiffening; follower loads</td><td>thin casing deflection, buckling, windmilling deformation</td></tr>
+  <tr><td>Material</td><td>nonlinear stress–strain: plasticity, creep, hyperelasticity, damage</td><td>elastic–plastic split-case, your phase-field damage UMAT</td></tr>
+  <tr><td>Boundary / contact</td><td>contact status & area change with load; friction</td><td>NAI valve interface frictional contact in the split case</td></tr>
+</table>
+
+<h3>1.2 The residual form and Newton</h3>
+<p>Equilibrium is no longer Ku=f but R(u)=F_int(u) − F_ext = 0, where the internal force F_int depends nonlinearly on u. Newton (numerical deep dive, Part 2) linearizes:</p>
+<div class="formula">K_T(u_k) Δu = −R(u_k), u_{k+1} = u_k + Δu, where K_T = ∂R/∂u = the tangent stiffness</div>
+<div class="keyres">Each Newton iteration is one linear solve with the <strong>tangent stiffness</strong> K_T. The <em>consistent</em> tangent (exact ∂R/∂u) gives quadratic convergence; an approximate tangent gives linear. Almost every difficulty in nonlinear FEA is a difficulty in forming a good K_T or keeping Newton in its convergence basin.</div>
+
+<h3>1.3 Incremental loading</h3>
+<p>Newton converges only locally, so the load is applied in increments; each increment starts from the converged previous state (close to the new root). Increment size trades robustness (small = safe) against cost (small = many steps). Adaptive increment control (cut on non-convergence, grow on easy convergence) is standard.</p>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>Classify the nonlinearities present in your split-case analysis and explain why each forces iteration.</summary><div class="qa-body">The split case has at least two: (1) <strong>material nonlinearity</strong> — elastic–plastic behaviour means the stress–strain relation (and hence F_int(u)) is nonlinear, so the tangent stiffness changes as material yields and Ku=f no longer holds in one shot; (2) <strong>contact/boundary nonlinearity</strong> — the frictional contact at the NAI valve interface changes contact area and stick/slip status with load, so the effective stiffness and load path depend on the current state. Possibly (3) <strong>geometric</strong> if deflections are large enough to matter. Each requires iteration because K_T depends on the current solution: you can't assemble the right stiffness until you know the state (which material points yielded, where contact is closed/sticking), and you don't know the state until you solve — the chicken-and-egg that Newton iteration resolves by successive linearization. This is a strong, specific answer tying theory to your project.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Geometric nonlinearity — large deformation</span></h2>
+<p>When displacements or rotations are large, the distinction between reference and deformed configurations matters, and strain/stress measures must be chosen consistently.</p>
+
+<h3>2.1 Why "small strain" breaks</h3>
+<p>The engineering strain ε = ∂u/∂x assumes the geometry doesn't move appreciably. Under large rotation, a rigid-body rotation produces spurious strain in that linear measure — unacceptable. We need strain measures that are <em>zero for rigid-body motion</em> at any magnitude.</p>
+
+<h3>2.2 The deformation gradient &amp; proper strain measures</h3>
+<ul>
+  <li><strong>Deformation gradient</strong> F = ∂x/∂X maps reference to current configuration; it carries both stretch and rotation (polar decomposition F = RU).</li>
+  <li><strong>Green–Lagrange strain</strong> E = ½(FᵀF − I) — defined on the reference configuration, exactly zero for rigid rotation, the standard for total-Lagrangian formulations.</li>
+  <li><strong>Stress measures</strong> pair with strain: the 2nd Piola–Kirchhoff stress S is work-conjugate to E; Cauchy (true) stress σ is what you report. Consistency (energy-conjugate pairs) is essential.</li>
+</ul>
+
+<h3>2.3 Total vs updated Lagrangian &amp; co-rotational</h3>
+<ul>
+  <li><strong>Total Lagrangian:</strong> everything referred to the original configuration (E, S).</li>
+  <li><strong>Updated Lagrangian:</strong> referred to the last converged configuration — convenient for path-dependent (plastic) materials.</li>
+  <li><strong>Co-rotational:</strong> separate rigid rotation from small local strain — efficient for large rotation/small strain (beams, shells, panels).</li>
+</ul>
+
+<h3>2.4 Stress stiffening &amp; the geometric stiffness</h3>
+<p>Membrane/axial stress changes the lateral stiffness — a guitar string stiffens under tension; a column softens under compression until it buckles. This enters as the <strong>geometric (initial-stress) stiffness</strong> K_σ. Linear buckling solves the eigenproblem (K + λK_σ)φ = 0 for critical load factors λ — the same eigen-machinery as vibration (math deep dive, Part 3).</p>
+
+<h3>2.5 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>Why does engineering strain fail under large rotation, and how does Green–Lagrange strain fix it?</summary><div class="qa-body">Engineering (small) strain ε=½(∇u+∇uᵀ) is linear in displacement and was derived assuming the body barely moves. Under a large rigid-body rotation (no actual deformation), the displacement field is large and ∇u is large, so this linear measure reports nonzero, spurious strain — predicting stress where there is none. Green–Lagrange strain E=½(FᵀF−I) is built from the deformation gradient F=∂x/∂X: for a pure rotation F=R with RᵀR=I, so FᵀF−I=0 and E=0 exactly, at any rotation magnitude. It's quadratic in displacement (captures the geometric coupling) and frame-objective, which is precisely why large-deformation formulations use it (with its work-conjugate 2nd Piola–Kirchhoff stress) instead of engineering strain.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.2</span>A thin panel under in-plane compression suddenly shows a large out-of-plane deflection in a nonlinear run. Explain via geometric stiffness.</summary><div class="qa-body">This is buckling, governed by the geometric (initial-stress) stiffness K_σ. Compressive membrane stress produces a negative contribution to the lateral stiffness (K + K_σ); as the compressive load grows, the effective lateral stiffness for a buckling-shaped perturbation decreases until it reaches zero at the critical load — where (K+λK_σ)φ=0 has a nontrivial solution φ (the buckling mode). At that point the panel can deflect laterally with no additional load: the out-of-plane deflection grows rapidly. In a nonlinear (rather than eigenvalue) run this manifests as a limit/bifurcation point where the tangent stiffness loses positive-definiteness (a negative pivot, math deep dive) — which is why post-buckling requires arc-length control (Part 6) to traverse the limit point. Stress-stiffening (tension) is the same effect with the opposite sign.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Material nonlinearity — plasticity theory</span></h2>
+<p>Metal plasticity is the most common material nonlinearity and the foundation for your UMAT work. Four ingredients define a plasticity model.</p>
+
+<h3>3.1 The four ingredients</h3>
+<ol>
+  <li><strong>Yield criterion</strong> — when does plastic flow start? For metals, von Mises: f = σ_vm − σ_y ≤ 0 (derived in the math deep dive, Part 8). f&lt;0 elastic, f=0 plastic.</li>
+  <li><strong>Flow rule</strong> — in what direction does plastic strain develop? Associated flow: plastic strain rate ∝ ∂f/∂σ (normal to the yield surface). For von Mises this means plastic flow is deviatoric (volume-preserving) — the source of volumetric locking (FEA-core deep dive, Part 7).</li>
+  <li><strong>Hardening rule</strong> — how does the yield surface evolve? Isotropic (surface grows: σ_y increases with plastic strain), kinematic (surface translates — captures the Bauschinger effect under reversed loading, key for fatigue), or combined.</li>
+  <li><strong>Consistency condition</strong> — during plastic flow the stress stays on the yield surface (ḟ = 0), which determines the plastic multiplier.</li>
+</ol>
+
+<h3>3.2 Elastic–plastic split</h3>
+<div class="keyres">Total strain splits additively (small strain): ε = ε_elastic + ε_plastic. Only the elastic part generates stress: σ = C:(ε − ε_plastic). Plastic strain is path-dependent (history matters) — which is why plastic analyses must be solved incrementally and why updated-Lagrangian/strain-history bookkeeping is needed.</div>
+
+<h3>3.3 Why path dependence forces incremental solution</h3>
+<p>Unlike elasticity (stress depends only on current strain), plastic response depends on the <em>history</em> of loading — the same final strain reached by different paths gives different stress and plastic strain. So you cannot jump to the answer; you integrate the constitutive law along the load path in increments, updating the plastic state each step. This is the constitutive-level reason behind incremental loading (Part 1).</p>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Why does associated von Mises flow cause volumetric locking, and why is kinematic hardening important for fatigue?</summary><div class="qa-body"><strong>Volumetric locking:</strong> associated flow makes the plastic strain rate normal to the von Mises surface, which depends only on deviatoric stress — so plastic flow is isochoric (zero volumetric plastic strain), i.e. fully developed plasticity is incompressible. Low-order elements can't satisfy the incompressibility constraint at every integration point without over-constraining, producing volumetric locking (FEA-core deep dive, Part 7) — hence B-bar/selective integration/mixed u-p elements and avoiding TET4 in plastic zones. <strong>Kinematic hardening:</strong> under reversed/cyclic loading, real metals yield earlier in compression after tensile plastic flow (the Bauschinger effect); isotropic hardening (surface only grows) can't represent this, but kinematic hardening (surface translates in stress space) can. Since fatigue is driven by cyclic plastic strain, capturing the Bauschinger effect with kinematic (or combined) hardening is essential for accurate low-cycle-fatigue and cyclic-plasticity predictions — directly relevant to HCF/LCF lifing.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Radial return mapping &amp; the consistent tangent</span></h2>
+<p>This is the algorithm inside every metal-plasticity UMAT — including the framework your thesis built on. Own this derivation; it is a frequent deep-probe for anyone claiming plasticity experience.</p>
+
+<h3>4.1 The elastic predictor / plastic corrector idea</h3>
+<ol class="deriv">
+  <li><strong>Elastic trial:</strong> assume the whole strain increment is elastic: σ_trial = σ_n + C:Δε. Compute trial von Mises σ_vm,trial.</li>
+  <li><strong>Check yield:</strong> if f_trial = σ_vm,trial − σ_y ≤ 0, the step is elastic — accept σ_trial, done.</li>
+  <li><strong>Plastic correction:</strong> if f_trial &gt; 0, the trial stress is outside the yield surface; "return" it to the surface along the radial (deviatoric normal) direction by removing plastic strain.</li>
+</ol>
+
+<h3>4.2 The return (for von Mises, linear isotropic hardening H)</h3>
+<div class="formula">σ = σ_trial − 2G Δγ n, &nbsp; n = s_trial/‖s_trial‖, &nbsp; Δγ = (σ_vm,trial − σ_y)/(3G + H)</div>
+<p>Here Δγ is the plastic multiplier (amount of plastic flow), n the unit deviatoric normal, G the shear modulus. The radial return scales the deviatoric stress back onto the surface; the name is literal — in deviatoric stress space the correction is along the radius. For von Mises the return direction n doesn't rotate (the trial and final deviators are parallel), which makes the algorithm exact and elegant.</p>
+
+<h3>4.3 The consistent (algorithmic) tangent — and why it matters</h3>
+<div class="keyres">The tangent that gives quadratic Newton convergence is <em>not</em> the continuum elastoplastic tangent — it's the <strong>consistent (algorithmic) tangent</strong>: the exact derivative of the return-mapped stress w.r.t. the strain increment, ∂σ/∂ε, accounting for the algorithm. Using the continuum tangent instead degrades convergence to linear.</div>
+<p>For the von Mises radial return it has the structure:</p>
+<div class="formula">D_alg = D_elastic − (2G)²/(3G+H) · n⊗n − (2G)²Δγ/‖s_trial‖ · (I_dev − n⊗n)</div>
+<p>Two corrections to the elastic tangent: the first (scalar 3G+H term) from the plastic flow magnitude; the second (geometric term) from the rotation of the return direction as strain changes. You should be able to say <em>what</em> each term is and that you'd verify the implementation with a finite-difference check of the tangent — exactly the kind of verification you did on your UMAT.</p>
+
+<h3>4.4 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>You implement a UMAT and Newton convergence is linear, not quadratic, though stresses are correct. What's the most likely cause?</summary><div class="qa-body">Almost certainly you returned the <strong>continuum elastoplastic tangent</strong> instead of the <strong>consistent (algorithmic) tangent</strong>. The stresses can be perfectly correct (the return mapping is right) while the tangent ∂σ/∂ε passed back to the global Newton solver is only approximate — so equilibrium iterations still converge, but linearly rather than quadratically, costing many more iterations. The fix is to derive and return the exact derivative of the return-mapped stress, including the geometric (n-rotation) term, not just the elastic or continuum tangent. Verify it with a finite-difference check: perturb each strain component, recompute stress, and compare (σ(ε+δ)−σ(ε))/δ against the analytical D_alg column. This is the single most common UMAT bug and a great, specific answer that signals real implementation experience.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.2</span>Why is the return called "radial," and what makes von Mises return mapping especially clean?</summary><div class="qa-body">"Radial" because, in deviatoric stress space, the von Mises yield surface is a sphere (radius √(2/3)σ_y), and the correction returns the trial stress to the surface along the radius — i.e. along the deviatoric normal n=s_trial/‖s_trial‖, which points radially outward. What makes von Mises clean: the return direction n is the <em>same</em> for the trial and the final stress (both deviators are parallel — the closest point on a sphere lies along the radius), so the direction is known without iteration; only the scalar magnitude Δγ must be solved, and for linear hardening that's a closed-form expression Δγ=(σ_vm,trial−σ_y)/(3G+H). For non-von-Mises surfaces (Drucker–Prager, anisotropic Hill) the closest-point projection is direction-dependent and generally requires local iteration, making the algorithm and its consistent tangent more involved. The geometric simplicity of the sphere is exactly why von Mises return mapping is the textbook case.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Contact mechanics</span></h2>
+<p>Contact is a boundary nonlinearity: the constraint (no penetration, no tension across the interface) and its active region change with the solution. Your split-case frictional interface is exactly this.</p>
+
+<h3>5.1 The contact conditions (Kuhn–Tucker / Signorini)</h3>
+<div class="keyres def">Normal contact obeys: gap g ≥ 0 (no penetration), pressure p ≥ 0 (no adhesion/tension), and p·g = 0 (pressure only where the gap is closed). These complementarity conditions are non-smooth — the source of contact's numerical difficulty.</div>
+
+<h3>5.2 Enforcement methods (the same trichotomy as BCs)</h3>
+<table>
+  <tr><th>Method</th><th>How</th><th>Trade-off</th></tr>
+  <tr><td>Penalty</td><td>resist penetration with a stiff spring: p = k_p·g</td><td>simple; allows small penetration; high k_p damages conditioning &amp; causes chatter</td></tr>
+  <tr><td>Lagrange multiplier</td><td>enforce g=0 exactly with the pressure as the multiplier</td><td>exact, no penetration; adds DOFs, indefinite system, can over-constrain</td></tr>
+  <tr><td>Augmented Lagrange</td><td>penalty + multiplier updates (outer loop)</td><td>near-zero penetration without runaway stiffness — the common production choice</td></tr>
+</table>
+<p>This is the FEA-core BC trichotomy (Part 6) applied to a moving constraint — making that link shows structural understanding.</p>
+
+<h3>5.3 Friction</h3>
+<p>Coulomb friction: tangential traction ‖t‖ ≤ μp; stick (no relative motion) while below the limit, slip when at it. Mathematically identical in structure to plasticity (a "yield surface" in traction space with stick=elastic, slip=plastic flow) — return-mapping algorithms are reused for friction. Friction makes contact path-dependent and non-symmetric (the tangent loses symmetry), which can require an unsymmetric solver.</p>
+
+<h3>5.4 Discretization: node-to-surface vs surface-to-surface (mortar)</h3>
+<p>Node-to-surface contact can transfer pressure unevenly (fails the contact patch test), giving spurious pressure oscillations; surface-to-surface / mortar methods integrate the constraint over the surface and transfer pressure smoothly — the fix when contact pressures look noisy though the solve "converged."</p>
+
+<h3>5.5 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Your contact analysis converges but the interface pressure is wildly oscillatory. List causes and fixes in order.</summary><div class="qa-body">Converged ≠ correct. Causes/fixes, roughly in order: (1) node-to-surface enforcement failing the contact patch test — pressure transfer between dissimilar meshes is inherently jumpy; switch to surface-to-surface/mortar contact. (2) Penalty stiffness too high — numerical chatter in pressure even though displacements converge; reduce k_p or use augmented Lagrange. (3) Mesh too coarse across the contact zone to resolve the pressure gradient (e.g. a Hertzian peak); refine the contacting surfaces. (4) Mixed/Lagrange formulation with incompatible displacement–pressure spaces → checkerboard (LBB/inf-sup instability); use compatible elements. (5) Genuine physics — an edge-of-contact pressure singularity (sharp corner contacting a surface) really does spike; refine and interpret, or round the corner. Diagnostic path: look at unaveraged contact pressure, switch enforcement to mortar, reduce/augment penalty, refine. This synthesises FEA-core Parts 5–7 and is a strong, structured answer.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.2</span>Why can adding friction make your solver switch to an unsymmetric matrix, and what's the cost?</summary><div class="qa-body">Frictional contact is non-associative and path-dependent: the tangential traction depends on the normal pressure and the slip direction in a way that makes the contact contribution to the tangent stiffness <em>non-symmetric</em> (the coupling ∂t_tangential/∂u_normal ≠ ∂f_normal/∂u_tangential). A correct consistent tangent for friction is therefore unsymmetric, so the solver must store and factorize a full unsymmetric matrix instead of exploiting symmetry. Cost: roughly double the storage and factorization work (you can't use Cholesky or symmetric solvers — you need LU/unsymmetric direct or GMRES), and you lose CG. Some codes offer a symmetrized friction tangent that keeps the cheaper symmetric solver at the price of slightly slower (sub-quadratic) convergence — a practical trade you can mention. This ties contact back to the solver-selection logic in the numerical deep dive (Part 5/10).</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Solution strategies — incrementation, line search &amp; arc-length</span></h2>
+<p>Getting Newton to converge through hard nonlinear paths is a craft. These are the tools, and when each applies.</p>
+
+<h3>6.1 Load incrementation &amp; adaptive stepping</h3>
+<p>Apply load in increments; cut the increment when Newton fails (too far from the root) and grow it when convergence is easy. The first line of defense for any convergence trouble: reduce the increment.</p>
+
+<h3>6.2 Line search</h3>
+<p>When the full Newton step Δu overshoots, scale it: u_{k+1} = u_k + α Δu with α chosen to reduce the residual (or energy) along the direction. Cheap, robust, and the standard cure for oscillating/overshooting iterations (numerical deep dive, Part 2).</p>
+
+<h3>6.3 Arc-length (Riks) — traversing limit points</h3>
+<div class="keyres">At a <strong>limit point</strong> (snap-through, buckling peak) the load–displacement curve turns back — the tangent stiffness becomes singular and load-controlled Newton diverges (it can't follow a decreasing-load branch). <strong>Arc-length</strong> methods treat the load factor as an extra unknown and constrain the step length in load–displacement space, letting the solver follow the curve past the peak (including snap-back). Essential for post-buckling and softening.</p></div>
+
+<h3>6.4 Limit vs bifurcation points</h3>
+<ul>
+  <li><strong>Limit point:</strong> the curve has a maximum load then descends (snap-through) — single path, traversed by arc-length.</li>
+  <li><strong>Bifurcation point:</strong> the path branches (e.g. symmetric structure choosing a buckling direction) — needs an imperfection or branch-switching to pick the post-buckling path. Real structures have imperfections that select the branch; a perfect FE model may need a small seeded imperfection.</li>
+</ul>
+
+<h3>6.5 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>A shallow arch under central load fails to converge near peak load with load control. What's happening and what do you switch to?</summary><div class="qa-body">The shallow arch exhibits <strong>snap-through</strong>: as load rises the structure reaches a limit point (maximum load) beyond which equilibrium requires <em>decreasing</em> load while displacement continues to increase — the load–displacement curve turns back on itself. Load-controlled Newton can't follow this: at the limit point the tangent stiffness is singular (zero pivot), and just past it there's no equilibrium at the prescribed (higher) load, so iterations diverge. Switch to an <strong>arc-length (Riks) method</strong>, which adds the load factor as an unknown and constrains the increment's arc length in load–displacement space, allowing the solver to traverse the limit point and trace the descending (and any snap-back) branch. Displacement control can also pass simple limit points but fails on snap-back, where arc-length is the general tool. This is a classic, name-droppable nonlinear scenario.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Structural dynamics</span></h2>
+<p>From natural frequencies to forced response, dynamics reuses the eigen and time-integration machinery from earlier deep dives.</p>
+
+<h3>7.1 The equation of motion &amp; modal analysis</h3>
+<p>Mü + Cu̇ + Ku = F(t). Setting C=F=0 gives the generalized eigenproblem Kφ=ω²Mφ (math deep dive, Part 3): natural frequencies ωᵢ and mode shapes φᵢ. M-orthogonality of modes decouples the equations (modal superposition).</p>
+
+<h3>7.2 Damping models</h3>
+<ul>
+  <li><strong>Rayleigh (proportional) damping</strong> C = αM + βK — chosen so C is diagonalized by the mode shapes (keeps modal decoupling). α damps low frequencies, β high. Calibrate to target damping ratios at two frequencies.</li>
+  <li><strong>Modal damping:</strong> assign a damping ratio ζᵢ per mode directly — convenient when test data gives modal damping.</li>
+  <li>Real damping is rarely proportional; these are engineering approximations.</li>
+</ul>
+
+<h3>7.3 Response types</h3>
+<table>
+  <tr><th>Analysis</th><th>Solves</th><th>Use</th></tr>
+  <tr><td>Modal</td><td>frequencies &amp; mode shapes</td><td>resonance avoidance, foundation for the rest</td></tr>
+  <tr><td>Harmonic / frequency response</td><td>steady response to sinusoidal load vs frequency</td><td>rotating machinery, HCF forcing</td></tr>
+  <tr><td>Transient (modal or direct)</td><td>time history</td><td>shock, startup, impact</td></tr>
+  <tr><td>Response spectrum / random (PSD)</td><td>statistical response</td><td>seismic, broadband vibration</td></tr>
+</table>
+
+<h3>7.4 Mass participation &amp; truncation</h3>
+<p>Retain enough modes for ~90% cumulative mass participation per direction (numerical deep dive, Part 7); add a static/residual correction for the truncated high-frequency content (missing mass). Closely-spaced modes from symmetry need care (degeneracy).</p>
+
+<h3>7.5 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>You're asked whether a bladed component is at risk of HCF. Outline the dynamics analyses and what each tells you.</summary><div class="qa-body">(1) <strong>Modal analysis</strong> to find natural frequencies and mode shapes — the first question is whether any mode frequency coincides with an excitation (engine order × rotational speed) in the operating range; a Campbell diagram plots mode frequencies vs speed against engine-order lines to find crossings (resonances). (2) <strong>Forced/harmonic response</strong> at the resonant crossings to compute the actual vibratory stress amplitude, which depends on the excitation magnitude and the (uncertain) damping — Rayleigh or modal damping calibrated from test. (3) The vibratory stress feeds a <strong>HCF assessment</strong> (Goodman/Haigh diagram combining mean and alternating stress against the fatigue limit). Complications to mention: mistuning (small blade-to-blade variation) can localize energy and raise peak stress beyond the tuned prediction; closely-spaced modes from cyclic symmetry; and damping being the dominant uncertainty. This connects modal, harmonic, and fatigue and shows turbomachinery awareness.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Fracture &amp; fatigue in FE</span></h2>
+<p>This Part unifies your FRANC3D (LEFM crack growth) and phase-field thesis work into one framework: how cracks are represented and propagated in finite elements.</p>
+
+<h3>8.1 Linear elastic fracture mechanics (LEFM) in FE</h3>
+<ul>
+  <li><strong>Stress-intensity factor K</strong> characterizes the crack-tip field (σ ~ K/√(2πr)). Modes I/II/III (opening/shear/tear).</li>
+  <li><strong>Extraction in FE:</strong> quarter-point elements (FEA-core deep dive, Part 4) to capture the 1/√r singularity; then displacement-correlation or, better, the <strong>interaction (M-) integral</strong> / J-integral for accurate, contour-independent K.</li>
+  <li><strong>J-integral</strong> = energy release rate G for elastic response; contour-independence is both a result and a verification check (if J varies with contour, your mesh/extraction is off).</li>
+</ul>
+
+<h3>8.2 Crack growth (the FRANC3D workflow)</h3>
+<ol class="deriv">
+  <li>Compute K along the crack front for the current geometry.</li>
+  <li>Fatigue growth rate from Paris law: da/dN = C(ΔK)^m (ΔK = stress-intensity range over a cycle).</li>
+  <li>Advance the front by a small Δa, with the kink direction from the mixed-mode criterion (max tangential stress / max energy release).</li>
+  <li>Remesh around the new front and repeat — integrating a vs N to predict life to critical crack size (K_max → K_IC).</li>
+</ol>
+<p>This similitude-based, certification-accepted bookkeeping is what your GTFA H-flange work did. Verification: handbook SIFs (Newman–Raju), contour-independence of J, mesh convergence of K along the front.</p>
+
+<h3>8.3 XFEM &amp; phase-field (the alternatives)</h3>
+<table>
+  <tr><th>Method</th><th>Crack representation</th><th>Best for</th></tr>
+  <tr><td>LEFM + remeshing (FRANC3D)</td><td>explicit crack surface, remeshed each step</td><td>certification fatigue lifing of known cracks</td></tr>
+  <tr><td>XFEM</td><td>crack as enrichment functions — no remeshing</td><td>moving cracks without remesh burden, moderate accuracy</td></tr>
+  <tr><td>Phase-field (your thesis)</td><td>diffuse damage field d∈[0,1] over a length scale ℓ</td><td>nucleation, branching, arbitrary 3D paths; research-to-engineering</td></tr>
+  </table>
+
+<h3>8.4 Phase-field essentials (own this — it's your thesis)</h3>
+<p>The crack is a smeared damage field minimizing a regularized energy combining stored elastic energy (degraded by g(d)=(1−d)²) and a fracture-surface energy ∫(d²/2ℓ + ℓ|∇d|²/2). As the regularization length ℓ→0, this Γ-converges to Griffith fracture (Ambrosio–Tortorelli). It needs no pre-defined crack path and naturally handles branching/merging, at the cost of resolving ℓ (h≪ℓ, expensive) and being, in standard form, a <em>critical</em>-fracture (not per-cycle fatigue) model. Be ready to state where your thesis depth ends honestly (the full Γ-convergence proof is beyond thesis scope).</p>
+
+<h3>8.5 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>Could you have used your phase-field method instead of FRANC3D for the H-flange fatigue cracks? Argue both sides.</summary><div class="qa-body"><strong>For phase-field:</strong> no pre-defined crack path, captures nucleation and branching, one framework for complex 3D fronts, energy-based and elegant. <strong>Against (decisive for production fatigue lifing):</strong> standard phase-field is a quasi-static <em>critical</em>-fracture model, not per-cycle subcritical fatigue growth — cyclic extensions (degrading G_c with cycles) are research-grade, not certification-accepted; resolving ℓ (h≪ℓ) makes 3D component models very expensive; ℓ-dependence complicates calibration to da/dN data; and regulators expect handbook-validated LEFM SIFs with established acceptance. <strong>Verdict:</strong> FRANC3D/LEFM for certification lifing of the known flange crack; phase-field for understanding nucleation/branching physics in research. The senior insight is that they answer <em>different questions</em> — subcritical-life bookkeeping vs critical-onset/path prediction — and you genuinely own both, which is rare. Knowing when <em>not</em> to use your own thesis method is a strong signal.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.2</span>How would you verify a crack-growth analysis when there's no closed-form solution for your geometry?</summary><div class="qa-body">Layered verification, separating the pieces that DO have solutions from the novel whole: (1) verify the SIF extraction on handbook cases — Newman–Raju surface cracks, edge/centre cracks — where K is known, independent of growth; (2) check contour-independence of the J/interaction integral (a built-in consistency test — J should not vary with the integration contour) and mesh convergence of K along the front; (3) verify the growth integration on a case with near-constant geometry factor Y, where Paris integration has a closed form for a vs N; (4) cross-method or cross-code comparison (e.g. XFEM vs remeshing) where feasible; (5) finally validate against any coupon/component test data (crack length vs cycles). The principle: verify each component against a known answer, confirm internal consistency (contour independence, convergence), then trust the assembled novel-geometry result — exactly the FRANC3D verification ritual generalized, and a great V&V answer.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Nonlinear convergence diagnosis &amp; pathologies</span></h2>
+<p>"Converged" in nonlinear FE hides traps. Diagnosing why a nonlinear run misbehaves — or wrongly "succeeds" — is core competence.</p>
+
+<h3>9.1 Convergence ≠ correctness</h3>
+<div class="warn"><b>THE MASTER TRAP</b>Newton converging means the discrete residual is small for <em>that</em> increment — it can converge to a non-physical equilibrium: a wrong contact status locked in by too-large a step, a spurious branch past a bifurcation, or an equilibrium propped up by stabilization energy. Always check beyond the residual.</div>
+
+<h3>9.2 Energy checks</h3>
+<ul>
+  <li><strong>Artificial/stabilization energy</strong> (hourglass control, contact stabilization, viscous regularization) should be a small fraction (a few %) of internal energy — if large, the "stabilization" is carrying the load and the result is suspect.</li>
+  <li><strong>Kinetic energy</strong> in a quasi-static explicit run should be negligible vs internal energy — else inertia is contaminating a "static" answer (mass scaling overdone).</li>
+  <li>Global energy balance (external work = internal + kinetic + dissipated) should close.</li>
+</ul>
+
+<h3>9.3 Common pathologies &amp; cures</h3>
+<table>
+  <tr><th>Symptom</th><th>Likely cause</th><th>Cure</th></tr>
+  <tr><td>Convergence stalls/oscillates</td><td>step too large; sharp nonlinearity; bad tangent</td><td>cut increment; line search; consistent tangent</td></tr>
+  <tr><td>Diverges at a load peak</td><td>limit/bifurcation point</td><td>arc-length; seed imperfection</td></tr>
+  <tr><td>Contact chatter / noisy pressure</td><td>penalty too high; node-to-surface</td><td>augmented Lagrange; mortar; refine</td></tr>
+  <tr><td>Runs but unphysical result</td><td>excessive stabilization/mass scaling</td><td>check energy ratios; reduce stabilization</td></tr>
+  <tr><td>Linear (not quadratic) convergence</td><td>approximate/continuum tangent</td><td>consistent algorithmic tangent (Part 4)</td></tr>
+</table>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>A quasi-static explicit run "completes" but the deformation looks too soft/floppy. What energy checks do you run and what would each reveal?</summary><div class="qa-body">Run the energy-ratio diagnostics: (1) <strong>kinetic energy vs internal energy</strong> — for a valid quasi-static result kinetic energy should be negligible (≪1% of internal); if it's significant, the loading is too fast or mass scaling is too aggressive, so inertia is artificially carrying load and softening/oscillating the response — slow the loading or reduce mass scaling. (2) <strong>Artificial (hourglass) energy vs internal energy</strong> — reduced-integration elements with active hourglass modes add spurious flexibility (the floppy look); if hourglass energy exceeds a few %, strengthen hourglass control, switch element formulation, or refine. (3) <strong>Overall energy balance</strong> — external work should equal internal + kinetic + dissipated; a large imbalance signals a modeling error. (4) <strong>Added-mass report</strong> — check how much mass scaling inflated the model's mass and where. The floppy appearance is usually excess kinetic energy (over-scaled mass) or hourglassing — the ratios tell you which. This is exactly the "converged ≠ correct" discipline applied to explicit dynamics.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Worked problem &amp; synthesis</span></h2>
+<p>One worked plasticity increment by hand, then synthesis problems linking the whole module to your projects.</p>
+
+<h3>10.1 Worked: one radial-return increment (uniaxial)</h3>
+<div class="wex"><div class="wex-h">Problem</div>
+<p>Uniaxial bar, E=200 GPa, σ_y=250 MPa, linear isotropic hardening H=2 GPa, currently at σ_n=200 MPa (elastic), apply strain increment Δε=0.002. Find the updated stress.</p>
+<div class="wex-h">Solution</div>
+<ol class="deriv">
+  <li>Elastic trial: σ_trial = σ_n + EΔε = 200 + 200000·0.002 = 200 + 400 = 600 MPa.</li>
+  <li>Yield check: σ_trial = 600 &gt; σ_y = 250 ⇒ plastic. (In 1D, σ_vm = |σ|.)</li>
+  <li>Plastic multiplier (1D analog, return modulus E and hardening H): Δε_p = (σ_trial − σ_y)/(E + H) = (600 − 250)/(200000 + 2000) = 350/202000 ≈ 1.733×10⁻³.</li>
+  <li>Updated stress: σ = σ_trial − E·Δε_p = 600 − 200000·1.733×10⁻³ = 600 − 346.5 = 253.5 MPa.</li>
+  <li>Check: the new yield stress is σ_y + H·Δε_p = 250 + 2000·1.733×10⁻³ = 253.5 MPa ✓ — stress sits exactly on the (hardened) yield surface. Consistent.</li>
+</ol>
+<p>The 3D von Mises return is the tensor generalization of these five steps; the consistent tangent is dσ/dε of step 4, here E·H/(E+H) = the elastoplastic tangent in 1D.</p>
+</div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Walk through your split-case analysis naming every nonlinear concept from this module that it touches.</summary><div class="qa-body">The split-case nonlinear FEA touches: <strong>material nonlinearity</strong> (elastic–plastic, Part 3) handled by return mapping with a consistent tangent (Part 4); <strong>contact nonlinearity</strong> at the NAI valve interface (Part 5) — normal complementarity plus Coulomb friction, enforced by penalty/augmented Lagrange, possibly requiring an unsymmetric tangent; possibly <strong>geometric nonlinearity</strong> if deflections matter (Part 2); solved by <strong>incremental loading with Newton</strong>, line search, and adaptive stepping (Part 6); using submodeling (FEA-core/numerical) to resolve the interface locally; with <strong>convergence diagnosis</strong> distinguishing real difficulty from artifact, checking that contact status stabilized and stabilization/artificial energy stayed small (Part 9). For the load cases (HCF/windmilling/manoeuvre) it connects to <strong>dynamics</strong> (Part 7) where quasi-static idealization is justified by frequency separation. Naming this full chain against one real project is exactly the integrated answer interviewers reward.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>Reconcile your three fracture experiences (LEFM/FRANC3D, phase-field thesis, XFEM awareness) into one coherent view.</summary><div class="qa-body">One framework, choose by the question: <strong>known crack + subcritical fatigue life under load spectra → LEFM SIFs (FRANC3D)</strong> — certification-grade, similitude-based da/dN bookkeeping (Part 8.2); <strong>arbitrary/unknown paths, branching, nucleation, critical onset → phase-field</strong> — energy-driven, no pre-defined path, research-to-engineering, expensive (resolve ℓ), critical-not-fatigue in standard form (Part 8.4); <strong>many cracks or remeshing-prohibitive geometry at moderate accuracy → XFEM</strong> — enrichment, no remesh (Part 8.3). The deciding axes: is the path known? subcritical-fatigue or critical-onset? certification or understanding? accuracy vs automation? Having stood on two of these and understanding the third lets you say "I choose the method for the question, not the question for my method" — the rare, senior framing, backed by your thesis and GTFA work.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S3</span>Tie the module to the numerical deep dive: where does Newton's local convergence show up across nonlinear FEA?</summary><div class="qa-body">Newton's local quadratic convergence (numerical deep dive, Part 2) is the thread: it's why we use <strong>incremental loading</strong> (start each increment near the root, Part 1/6); why the <strong>consistent tangent</strong> matters (exact ∂R/∂u preserves quadratic convergence — radial-return Part 4, friction Part 5); why <strong>line search</strong> exists (damp overshoot when far from the root, Part 6); why <strong>arc-length</strong> is needed at limit points (where the tangent is singular and Newton's basin collapses, Part 6); and why convergence stalls signal a sharp nonlinearity or a too-large step that pushed us out of the convergence basin (Part 9). Every nonlinear-FE solution strategy is, at root, a technique for keeping Newton iterating inside its local convergence region — that single unifying statement demonstrates you understand the algorithms beneath the software buttons.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-04</b>If you can derive a radial-return increment, explain the consistent tangent and why it matters, contrast contact enforcement methods, traverse a limit point with arc-length, and reconcile LEFM vs phase-field, you have interview-grade advanced-FEA command — and the project links are your differentiator. Next: <a href="deep-geometry.html">Computational geometry deep dive (DD-05)</a>. Quick-reference summary: <a href="mod-fea-advanced.html">MOD-04</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

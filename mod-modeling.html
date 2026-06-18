@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mathematical Modeling — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-07</b></div>
+    <div class="tb-cell">PRIORITY<b>High</b></div>
+    <div class="tb-cell">SCHEDULE<b>Week 10</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~12 h</b></div>
+    <div class="tb-cell">FEEDS<b>R2/R4 judgment questions · thesis defense</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Mathematical modeling</h1>
+    <p>The judgment layer: how to go from a messy physical situation to equations worth solving. You already do this instinctively (your thesis did it explicitly via volume averaging); this module gives your instincts a vocabulary so they sound deliberate in interviews.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-modeling.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Mathematical modeling (DD-07)</b>
+  <span>10-part full treatment — idealization, Buckingham Pi, nondimensionalization, asymptotics, model reduction, modal/POD ROM, homogenization, surrogates, fidelity &amp; validity. Self-contained.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">The modeling loop</span></h2>
+<div class="diagram"><pre>
+ physical question ─► idealize ─► governing equations ─► nondimensionalize
+        ▲              (assumptions ledger)                     │
+        │                                                       ▼
+   validate vs data ◄─ solve (analytic/numeric) ◄─ simplify (drop small terms)
+</pre><div class="cap">FIG 7.1 — THE LOOP. THE LEDGER OF ASSUMPTIONS IS THE DELIVERABLE INTERVIEWERS PROBE.</div></div>
+<ul>
+  <li><strong>Idealization choices</strong> you make daily, now named: dimensionality (3D solid → axisymmetric? plane stress/strain? beam/shell?), time character (static / quasi-static / dynamic — defended in <a href="mod-fea-advanced.html">MOD-04 expert Q</a>), material law fidelity (linear elastic → elastic-plastic → viscoplastic), boundary idealization (fixity vs flexible support — your submodel cut-boundary philosophy), symmetry exploitation (cyclic symmetry of casings! know its limits: symmetric geometry + symmetric loads + symmetric response — buckling and mistuned modes break it).</li>
+  <li><strong>Every assumption gets a sentence:</strong> what it is, why valid here, what would invalidate it, how you'd check. Practice writing this ledger for the split-case model — it becomes your R4-round armor.</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Nondimensionalization &amp; scaling</span></h2>
+<ul>
+  <li>Buckingham π: n variables, k dimensions ⇒ n−k independent dimensionless groups. Mechanics greatest hits: Reynolds (inertia/viscous), Biot (surface vs internal thermal resistance — thermal stress problems!), Fourier (diffusion time), Deborah/Weissenberg (viscoelastic), and structures' own: slenderness ratio, relative density.</li>
+  <li><strong>Why it matters beyond exams:</strong> (1) reduces parameter studies (one curve instead of a family); (2) reveals which terms are negligible — the <em>licensed</em> way to drop terms (term ratio ≪ 1 over the regime, stated); (3) conditions numerics — scaling unknowns to O(1) is free preconditioning (link to <a href="mod-math.html">conditioning</a>).</li>
+  <li>Worked example to rehearse (thesis-adjacent): transient diffusion ∂c/∂t = D∇²c on size L ⇒ τ = L²/D; with reaction rate k, Damköhler Da = kL²/D decides reaction- vs diffusion-limited — literally the dimensionless backbone of your M.Tech problem; say so.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Choosing the mathematical structure</span></h2>
+<ul>
+  <li>PDE class drives everything downstream (<a href="mod-math.html">MOD-01 §7</a>): elliptic ⇒ one global coupled solve, smooth solutions, BVP thinking; parabolic ⇒ marching with implicit-friendly stiffness; hyperbolic ⇒ wave physics, CFL, shock-capturing vocabulary.</li>
+  <li>Deterministic vs stochastic: when scatter is the point (fatigue life! material allowables, -3σ design values you use) a deterministic model + statistical treatment of inputs/outputs is the engineering pattern — Monte Carlo over the model, or design-value inputs. Know the phrase "aleatory vs epistemic uncertainty" (irreducible scatter vs ignorance) — it impresses and clarifies.</li>
+  <li>Continuum vs discrete vs data-driven: continuum PDE (your default), lumped-parameter/ODE networks (thermal nodes, bolted-joint spring models — your K-flange work could be told this way), data-driven surrogates (your <a href="proj-ml.html">ML project</a> — frame it as "surrogate where physics is too expensive/unknown," with validation burden honestly stated).</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Model reduction &amp; hierarchy</span></h2>
+<ul>
+  <li>Dimensional reduction: 3D → shell/beam via kinematic hypotheses (Euler–Bernoulli plane sections; Kirchhoff vs Mindlin plates — know that Mindlin admits transverse shear and which one locks). State the validity limits (slenderness, thickness/length).</li>
+  <li>Substructuring / superelements / CMS (Craig–Bampton): condense linear regions to interface DOFs + modal content — the formal version of your submodelling instincts; vocabulary worth one weekend hour because methods teams use it constantly.</li>
+  <li>Reduced-order models: modal truncation (your HCF practice IS one — say it), POD/PCA (data-driven basis — links your ML project to mainstream computational engineering), surrogate models (response surfaces, kriging, neural nets) for design loops.</li>
+  <li>Hierarchy discipline: cheap model for exploration → expensive model for verification of the chosen point; always reconcile them where they overlap (a methods-culture sentence interviewers reward).</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Coupled problems (awareness level)</span></h2>
+<ul>
+  <li>One-way vs two-way coupling: thermal→stress one-way is your bread (temperatures imported to structural); two-way needs iteration. Partitioned (staggered) vs monolithic solution — stability/convergence tradeoffs; your thesis's stress–diffusion coupling gives you a real example: state which scheme you used and why.</li>
+  <li>Multiscale: volume averaging / homogenization (your thesis's Whitaker method!) — separating scales, effective properties, RVE concept. You own a genuinely uncommon credential here; the <a href="proj-thesis.html">thesis page</a> weaponizes it.</li>
+</ul>
+
+<h2 id="qa"><span class="secno">§6</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>How do you decide whether plane stress or plane strain applies?</summary><div class="qa-body">By the out-of-plane constraint: thin members free to contract through-thickness ⇒ σ_z≈0 ⇒ plane stress (sheet, thin web). Long/thick members where out-of-plane strain is prevented ⇒ ε_z≈0 ⇒ plane strain (long pressurized cylinder interior, mid-thickness of thick sections — and crack-front interiors, which is why fracture toughness K_IC is a plane-strain property; tie to your DT work). If neither limit holds, you model 3D or axisymmetric — and casings are the axisymmetric textbook case until non-axisymmetric features (bosses, flanges, splits!) force 3D, which is literally the story of your split-case model.</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>What is nondimensionalization actually for?</summary><div class="qa-body">Three deliverables: (1) collapse of parameter space — results depend on a few π-groups, not all raw inputs; (2) principled simplification — a term multiplied by a group ≪1 may be dropped <em>with stated validity range</em>; (3) numerical hygiene — O(1) variables improve conditioning and make tolerances meaningful. Give the Biot-number example: Bi ≪ 1 ⇒ lumped thermal model legitimate ⇒ an ODE instead of a PDE — modeling effort saved by one dimensionless estimate before any meshing.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>When does cyclic symmetry analysis of a casing give wrong answers?</summary><div class="qa-body">Cyclic symmetry assumes geometry, properties, BCs, and loads all share the sector periodicity. Breaks: non-symmetric loads (gravity/manoeuvre side loads, windmilling imbalance — expand in spatial harmonics, each harmonic index solved separately; fine if the code supports it, wrong if you only ran harmonic 0), non-symmetric features (your split flange! bosses, ports — the split-case is the canonical violation, hence your 360° or half models), mistuning (blade-to-blade variation), buckling/nonlinear responses that break symmetry spontaneously even under symmetric loads, and frictional contact whose stick-slip pattern need not be periodic. Answering from the split-case makes this your home-turf question.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Your manager asks for "a quick model" of bolt-load redistribution in a flange. Walk me through your modeling ladder.</summary><div class="qa-body">Rung 1 (minutes): hand calc — rigid-flange bolt group, load per bolt by area/centroid rules (your design-role checks). Rung 2 (hour): lumped springs — bolts as axial/bending springs, flange as beam segments; captures flexibility-driven redistribution; solve a small matrix by hand/Python. Rung 3 (day): axisymmetric or sector FE with contact for prying. Rung 4 (days): full 3D frictional-contact FE with preload sequence (your production world). Then the methods sentence: "I pick the lowest rung that answers the question at the needed confidence, and I verify a higher rung against a lower one where they overlap." That ladder + reconciliation habit is exactly what modeling interviews are scoring.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Defend using a quasi-static elastic-plastic model for a load case that is, strictly, transient.</summary><div class="qa-body">Structure: (1) timescale separation — load rise time vs fundamental period (factor ≥ ~5–10 ⇒ inertia forces negligible; estimate both numbers explicitly); (2) what's lost — overshoot/ringing (bound it: dynamic amplification ≤ 2 for step loads on lightly damped systems; if even ×2 has margin, quasi-static is conservative-checkable); (3) path fidelity — plasticity is history-dependent, so apply loads in the physically ordered sequence even in quasi-static form; (4) verification hook — one representative transient run (or modal estimate) to certify the separation. Close: "this is the documented argument pattern I'd put in the analysis memo — assumption, justification, bounding check." That last sentence is your SAM-culture differentiator.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>What is homogenization / volume averaging, and when does it fail?</summary><div class="qa-body">Replacing a heterogeneous medium by an equivalent continuum with effective properties, valid under scale separation ℓ_micro ≪ L_macro. Routes: asymptotic homogenization (two-scale expansions), computational RVE homogenization (BCs on a representative volume — KUBC/SUBC/periodic bracket the effective stiffness), and volume averaging (Whitaker — average the pointwise equations over an REV, closure problems supply effective coefficients; <strong>my thesis used exactly this for reactive transport in porous media, validated against Lasseux et al. within 0.5%</strong>). Failure modes: scale separation broken (macro gradients vary over ℓ_micro — gradient/nonlocal theories needed), localization (damage/cracks concentrate below the REV — your phase-field interest connects), boundary layers near surfaces where averaging assumptions die, and evolving microstructure outpacing the closure assumptions. Being able to say "I have derived and validated effective coefficients via closure problems" puts you in rare company — deliver it calmly.</div></details>
+
+<h2 id="links"><span class="secno">§7</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Feeds: <a href="proj-thesis.html">thesis defense</a>, <a href="mod-vv.html">V&amp;V</a> (validation half of the loop), every project page's "assumptions" sections.</li>
+  <li>References: Lin &amp; Segel, <em>Mathematics Applied to Deterministic Problems</em>; Barenblatt, <em>Scaling</em> (skim); Howison, <em>Practical Applied Mathematics</em>; Craig–Bampton original paper (short). Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

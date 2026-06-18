@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design Role: OTC, TDP, K-Flange — Project Deep-Dive</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">PROJECT<b>PRJ-04</b></div>
+    <div class="tb-cell">PRIORITY<b>Medium — narrative, not technical depth</b></div>
+    <div class="tb-cell">ASSET<b>Design seat: OTCs, TDPs, K-flange bolt change</b></div>
+    <div class="tb-cell">REHEARSE<b>Wk 11 (with behavioral bank)</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Project deep-dive</span>
+    <h1>Design role: OTC, TDP &amp; K-flange</h1>
+    <p>This page does a different job from the others: its main risk is narrative ("why did you leave analysis?"), and its hidden value is configuration-control and requirements literacy — which methods teams quietly prize. Frame it; don't apologize for it.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="story"><span class="secno">§1</span><span class="sec-title">The narrative (the question behind every question)</span></h2>
+<blockquote>"After 1.5 years of structural analysis, I took a design rotation — owning technical data packages, operational technical changes, and a K-flange bolt change. It taught me the other half of the product: how requirements, configuration control, and change management actually govern what analysts compute. It also confirmed where I want to build my career: in computational methods. I've spent the rotation deliberately rebuilding my mathematical and programming foundations — which is why I'm here."</blockquote>
+<ul>
+  <li>Never frame the design seat as a detour you regret; frame it as breadth deliberately banked. Interviewers punish drift, reward intent.</li>
+  <li>If asked "would you go back to structures?" — honest answer per your plan: yes, structures is a track you'd take with enthusiasm; computational methods is the direction you're building toward. Said plainly, this is consistency, not indecision.</li>
+</ul>
+
+<h2 id="value"><span class="secno">§2</span><span class="sec-title">The hidden technical value — mine it</span></h2>
+<ul>
+  <li><strong>TDPs (technical data packages):</strong> you now understand controlled definitions — drawings, models, specs, revision discipline. Methods bridge: "tool inputs must be configuration-controlled or the tool's outputs are meaningless" — a sentence that lands hard in methods interviews (<a href="mod-vv.html">MOD-11 §4</a> mapping table).</li>
+  <li><strong>OTCs (operational/technical changes):</strong> change impact assessment — tracing one change through interfaces, analyses, manuals. That's dependency-graph thinking, the same mental model as software change management and regression testing.</li>
+  <li><strong>K-flange bolt change:</strong> your concrete artifact. Own the engineering: why the change (whatever the honest driver — supplier, standardization, margin), the joint mechanics that had to be re-cleared (preload, stiffness ratio, separation/slip, fatigue of the new bolt — <a href="mod-structures.html">MOD-10 §1</a> bolted-joint set), who reviewed it, how it was certified through the change process.</li>
+  <li><strong>Cross-functional vocabulary:</strong> you worked with manufacturing, supply chain, certification, fleet — the collaboration evidence for R5 rounds (<a href="bank-behavioral.html">behavioral bank</a>).</li>
+</ul>
+
+<h2 id="follow"><span class="secno">§3</span><span class="sec-title">Follow-ups to be ready for</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl i">Q</span>"Walk me through the K-flange bolt change end to end."</summary><div class="qa-body">Structure: driver → affected requirements → joint re-substantiation (preload/torque spec, stiffness ratio and bolt fatigue check, separation and slip margins, locking feature, materials/plating compatibility) → drawing/TDP updates → reviews and approvals → implementation/effectivity. Keep one concrete mechanical insight ready (e.g., how the stiffness ratio change moved alternating stress in the bolt) so the story shows engineering, not just process navigation.</div></details>
+<details class="qa"><summary><span class="lvl i">Q</span>"What did design teach you that analysis didn't?"</summary><div class="qa-body">Three honest items: (1) requirements precede mechanics — the load case list and margins philosophy are negotiated artifacts, and knowing their provenance changes how you analyze; (2) configuration control is the spine — an analysis is only as valid as the revision of geometry and data it consumed; (3) cost/manufacturability pressure — the best stress answer that can't be made or maintained isn't an answer. Then pivot: "all three transfer directly to methods work — tools, like parts, need requirements, configuration control, and users."</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"You're 6 months out of hands-on analysis. Are you rusty?"</summary><div class="qa-body">Meet it head-on: "the production reflexes are intact — and I've used the rotation to go deeper than my analysis seat ever required: I've been re-deriving FEA from the weak form up, rebuilding numerical methods, and writing my own FEM and geometry code in Python — here's the repo." Rust questions die when you show evidence of sharpening. (This answer only works if the 12-week plan was actually executed — another reason the weekday katas are non-negotiable.)</div></details>
+
+<h2 id="say"><span class="secno">§4</span><span class="sec-title">Framing rules</span></h2>
+<div class="saydont"><div class="say"><b>SAY</b>"The design seat gave me the configuration-control and requirements literacy that analysis tools desperately need — and confirmed that computational methods is where I'm building."</div><div class="dont"><b>DON'T</b>Say "I was moved to design" (passive drift), complain about the rotation, or let it occupy more than 2 minutes of any interview — it's a supporting chapter, not the plot.</div></div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

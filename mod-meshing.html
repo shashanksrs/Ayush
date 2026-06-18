@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mesh Generation — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-06</b></div>
+    <div class="tb-cell">PRIORITY<b>High</b></div>
+    <div class="tb-cell">SCHEDULE<b>Week 9</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~15 h</b></div>
+    <div class="tb-cell">FEEDS<b>Meshing-role loops · MOD-03</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Mesh generation</h1>
+    <p>Your highest-leverage combo story: you've <em>consumed</em> meshes at production quality standards for turbine hardware — now learn how they're <em>made</em>. "Power user + algorithm literacy" is exactly the profile meshing teams hire.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-meshing.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Mesh generation (DD-06)</b>
+  <span>10-part full treatment — Delaunay &amp; advancing front, quad/hex meshing, quality metrics, sizing &amp; adaptivity, boundary layers, hybrid &amp; H→O/H transitions, robustness. Self-contained.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">The landscape</span></h2>
+<table>
+  <tr><th>Family</th><th>Output</th><th>Algorithms</th><th>Where you've met it</th></tr>
+  <tr><td>Structured / mapped</td><td>Regular grid of quads/hexes (i,j,k logic)</td><td>Transfinite interpolation (TFI), elliptic smoothing, block decomposition</td><td>Mapped face meshing on flange annuli</td></tr>
+  <tr><td>Sweep / extrude</td><td>Hexes from a quad source swept along a path</td><td>2.5D sweeping, source–target matching</td><td>Casing barrel sections, bosses</td></tr>
+  <tr><td>Unstructured simplicial</td><td>Triangles / tets</td><td>Delaunay refinement, advancing front, octree</td><td>Free tet fills on complex transition geometry</td></tr>
+  <tr><td>Hex-dominant / hybrid</td><td>Mostly hexes + tets/pyramids/wedges</td><td>Sweep where possible + fill, plastering, polycube (research)</td><td>Your turbine-practice default for life-critical parts</td></tr>
+  <tr><td>Surface meshing</td><td>Tri/quad on B-rep faces</td><td>Parametric-space meshing mapped via (u,v), direct 3D AFT</td><td>Every shell/skin mesh; quality depends on parametrization distortion</td></tr>
+</table>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Delaunay triangulation &amp; refinement</span></h2>
+<ul>
+  <li><strong>Definition:</strong> no point lies inside any triangle's circumcircle (empty-circumcircle property). Equivalent: maximizes the minimum angle over all triangulations of the point set (2D) — the reason it's the quality default.</li>
+  <li>Duality: Delaunay ↔ Voronoi diagram (perpendicular bisector cells); circumcenters of Delaunay triangles are Voronoi vertices.</li>
+  <li><strong>Construction:</strong> incremental insertion (locate triangle, split, restore Delaunay by edge flips guided by the in-circle predicate — see <a href="mod-geometry.html">MOD-05 §9 expert Q</a>); Bowyer–Watson (delete all triangles whose circumcircle contains the new point, retriangulate the cavity). Expected O(n log n).</li>
+  <li><strong>Constrained Delaunay:</strong> force prescribed edges (the geometry's boundary) to appear; <strong>conforming</strong> variant inserts Steiner points instead.</li>
+  <li><strong>Delaunay refinement (Ruppert/Chew):</strong> insert circumcenters of bad triangles (skinny by radius–edge ratio) and midpoints of encroached boundary segments until quality + sizing met — provable angle bounds (~20.7°). This is the theory behind "the mesher guarantees minimum angle."</li>
+  <li>3D caveat: Delaunay tets can be terrible — <strong>slivers</strong> (4 nearly coplanar points pass the empty-sphere test with near-zero volume). 3D meshers add sliver perturbation/exudation. "Delaunay ≠ quality guarantee in 3D" is a differentiating sentence.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Advancing front &amp; octree methods</span></h2>
+<ul>
+  <li><strong>Advancing front (AFT):</strong> start from the discretized boundary; repeatedly take a front edge/face, place an ideal new point (equilateral height × sizing field), check intersections/proximity against the front (BVH again!), form element, update front; finish when the front empties. Pros: superb boundary-layer quality, respects boundary exactly. Cons: front collisions in tight regions, robustness in 3D, slower.</li>
+  <li><strong>Octree (e.g., Snappy/“tetra” style):</strong> overlay adaptive octree, balance it (2:1 rule), template-mesh the cells, then snap/project boundary cells to geometry. Pros: fast, robust, naturally graded. Cons: boundary quality, staircase artifacts to clean.</li>
+  <li><strong>Sizing field:</strong> target h(x) from curvature (h ∝ √(2δr) for chord error δ on radius r), feature proximity, user controls, and adaptive error estimates — stored on a background octree/mesh. Gradation limiting (max growth ratio ~1.2–1.5, your meshing-spec numbers) keeps quality.</li>
+  <li>Smoothing &amp; cleanup: Laplacian (cheap, can invert elements near concavities), smart/optimization-based (untangling, max-min quality), topological edits (edge flips/collapses, face swaps in 3D).</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Quad &amp; hex generation (the hard part)</span></h2>
+<ul>
+  <li>Quads: paving (AFT with quads), Q-Morph (tri-to-quad conversion), mapped/submapped (corner classification into interval-matched blocks — interval assignment is an integer optimization!).</li>
+  <li>Hexes: sweeping (source quad mesh × path), multi-block (manual decomposition — the skill behind your hex-dominant turbine meshes), plastering/H-Morph (AFT with hexes — fragile), octree-hex (interior good, boundary layers hard), polycube &amp; frame-field methods (state of the art research). <strong>Honest line for interviews:</strong> "fully automatic boundary-conforming all-hex meshing of arbitrary solids is still an open problem — that's why decomposition skill remains valuable, and why I appreciate the meshing tools I've used."</li>
+  <li>Why hexes at all: better accuracy per DOF for bending/aligned physics, anisotropy-friendly, fewer elements; tets win on automation. Your production rule (hex in life-critical fillets, tet10 in transitions) is the industry-standard compromise — own it as a deliberate tradeoff.</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Quality metrics &amp; acceptance</span></h2>
+<ul>
+  <li><strong>Scaled Jacobian</strong> (min det J over corners / ideal): the kernel validity-and-distortion metric; ≤ 0 invalid, &gt;0.2–0.3 typical floors. Aspect ratio, skewness, min/max angle, warpage (quads), orthogonal quality (CFD).</li>
+  <li>Connect metric → consequence (<a href="mod-fea-core.html">MOD-03 §4–§6</a>): distortion degrades interpolation constants → larger discretization error; near-zero Jacobian → conditioning damage; high aspect across gradients → error, along gradients → fine (boundary layers exploit this deliberately).</li>
+  <li>Mesh verification ritual you already practice — convergence studies, quality histograms in reports — name it as your QA culture.</li>
+</ul>
+
+<h2 id="qa"><span class="secno">§6</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why is Delaunay triangulation the default for triangle meshing?</summary><div class="qa-body">Among all triangulations of a point set it maximizes the minimum angle (2D), avoiding slivers that hurt interpolation and conditioning; it has clean theory (empty circumcircle), O(n log n) algorithms, and Voronoi duality for free. Caveats that show depth: the optimality is 2D-only (3D slivers persist), and engineering meshing is constrained-Delaunay + refinement + sizing, not raw Delaunay of given points.</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>What does scaled Jacobian measure and why do meshing specs set a floor on it?</summary><div class="qa-body">The determinant of the element mapping Jacobian at sample points, normalized by the ideal element's value — 1 is perfect, 0 is degenerate, negative is inverted/invalid. Specs floor it because det J enters every integral (dΩ = det J dξ): near-zero values blow up mapped derivatives (J⁻¹), inflating discretization error and conditioning. Anchor: quote your own production floor values and that you've rejected meshes against them.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Sketch Bowyer–Watson insertion of one point.</summary><div class="qa-body">Locate the triangle containing the new point p (walk or point-location structure). Collect all triangles whose circumcircle contains p (BFS from the located one — they form a connected "cavity"). Delete them; the cavity boundary is a star-shaped polygon around p. Connect p to every boundary edge — all new triangles are Delaunay. Per-insertion cost ≈ cavity size (O(1) average, O(n) worst). Robustness footnote: the in-circle test must be exact or the cavity can be non-star-shaped → corrupt mesh.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Advancing front vs Delaunay refinement — when would you pick each?</summary><div class="qa-body">AFT: when boundary fidelity and near-boundary quality dominate — boundary layers, aerodynamic surfaces; its elements march inward beautifully but it can deadlock where fronts collide and needs careful spatial searching. Delaunay refinement: robust interior meshing with provable quality, natural with sizing fields, great for general solids; boundary handling needs constrained/conforming machinery. Production meshers hybridize: AFT layers near walls + Delaunay interior (most CFD meshers), which is the strong-signal answer.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Why is automatic all-hex meshing fundamentally harder than tet meshing?</summary><div class="qa-body">Tets are simplices: any point cloud/cavity can be tetrahedralized; local operations (flips) exist; Delaunay theory applies. Hexes impose global combinatorial structure — their dual is sheets/chords that must close consistently across the whole volume; local fixes propagate globally (you can't just "flip" a hex); boundary quad meshes must satisfy parity/compatibility constraints to admit a hex interior; degenerate transitions need pyramids/wedges. Hence the surviving practical routes are geometry-aware: decomposition + sweep/map (human skill), octree-with-snapping (quality compromises), frame-field/polycube (active research). Bonus: cite that even defining the "hexahedralizable" condition for a given quad boundary mesh is nontrivial (parity theorem — an even number of boundary quads is necessary).</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>How does a mesher decide element size everywhere?</summary><div class="qa-body">A sizing field h(x) assembled from: geometric curvature (chord-height error: h ≈ 2√(2rδ−δ²) ≈ √(8rδ)), feature size/proximity (gap distance / N elements across thin walls — local feature size), user controls (global h, local refinements, your meshing-spec minimums per fillet), and optionally solution-adaptive error estimates. Stored on a background grid/octree; then gradation-limited (clip ∇h so neighbor sizes grow ≤ ratio g, typically 1.2–1.5) because raw fields create abrupt transitions that wreck quality. The mesher queries h(x) when placing every point (AFT ideal-point height, refinement acceptance). This answer instantly converts "I set mesh controls in Workbench" into algorithmic literacy.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Your swept hex mesh of a casing segment shows stress oscillating circumferentially with element spacing. Diagnose.</summary><div class="qa-body">Checkerboard-pattern stress tied to mesh period suggests numerics, not physics. Candidates in order: (1) reduced-integration hexes hourglassing (check HG energy / switch to full or enhanced formulation); (2) badly shaped swept elements where the source quad map distorts around bosses (check scaled Jacobian bands circumferentially); (3) nodal-averaged stress masking inter-element jumps — plot unaveraged contours to expose true discontinuity (a recovery/convergence problem, refine); (4) contact pressure chatter from faceted master surface if the oscillation is at an interface — geometry smoothing/finer contact mesh. Then the methods move: demonstrate the oscillation amplitude decays with refinement (real convergence) or doesn't (formulation bug). This is a question where your production scar tissue + this module's vocabulary beats any pure theoretician.</div></details>
+
+<h2 id="links"><span class="secno">§7</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Prereqs: <a href="mod-geometry.html">Geometry</a> (predicates, surfaces). Consequences: <a href="mod-fea-core.html">FEA core</a> (quality→error). Code task: convex hull + Bowyer–Watson toy in <a href="mod-python.html">Python §6</a>.</li>
+  <li>References: Shewchuk's "Delaunay Refinement" notes &amp; Triangle docs; Frey &amp; George, <em>Mesh Generation</em>; Owen's "Survey of Unstructured Mesh Generation Technology"; Blacker's hex-meshing retrospectives. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

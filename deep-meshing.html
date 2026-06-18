@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mesh Generation — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-06 · from MOD-06</b></div>
+    <div class="tb-cell">PRIORITY<b>High</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~12–14 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Mesh generation — deep dive</h1>
+    <p>How geometry becomes elements: Delaunay and advancing-front triangulation, quad/hex meshing, quality metrics, sizing and adaptivity, boundary layers, and hybrid/transition meshing — the exact territory of your blade–endwall H→O/H transition pipeline. Builds on the <a href="deep-geometry.html">geometry deep dive</a> (DD-05) and feeds the <a href="deep-fea-core.html">FEA core</a>. Study only this for meshing depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>Meshing is where geometry meets analysis accuracy. Parts 2–5 are the algorithms (own Delaunay's empty-circle property and why hex meshing is hard); Parts 6–8 are the daily-practice core (quality, sizing, transitions) and the home of your transition-pipeline work — rehearse Part 8 against your own project.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">Why meshing matters &amp; the taxonomy</span></h2>
+<p>The mesh is the bridge between geometry and the discrete equations; its quality and structure bound the accuracy and cost of everything downstream (FEA-core deep dive). Meshing is often the largest manual effort in an analysis.</p>
+
+<h3>1.1 Structured vs unstructured</h3>
+<table>
+  <tr><th></th><th>Structured</th><th>Unstructured</th></tr>
+  <tr><td>Connectivity</td><td>implicit grid (i,j,k) — each interior node has the same neighbor pattern</td><td>explicit connectivity list — arbitrary</td></tr>
+  <tr><td>Elements</td><td>quad/hex aligned to the geometry</td><td>tri/tet (and mixed)</td></tr>
+  <tr><td>Pros</td><td>accuracy &amp; efficiency per DOF; aligned with flow/stress; banded matrix</td><td>handles arbitrary geometry automatically</td></tr>
+  <tr><td>Cons</td><td>hard/impossible on complex geometry; labor-intensive blocking</td><td>more elements for same accuracy; tets stiffer (FEA-core)</td></tr>
+</table>
+
+<h3>1.2 Conformity</h3>
+<div class="keyres">A <strong>conformal</strong> mesh shares complete faces/edges between adjacent elements (no hanging nodes) — required for standard FE compatibility. Non-conformal interfaces (hanging nodes, dissimilar meshes) need constraints/ties (FEA-core deep dive, Part 6) and can introduce stress-transfer artifacts. Your transition pipeline exists precisely to join dissimilar structured blocks conformally (Part 8).</div>
+
+<h3>1.3 Element-type choices (recap from FEA-core)</h3>
+<p>Hex &gt; tet for accuracy per DOF and in plastic/incompressible zones; TET10 acceptable, TET4 dangerous; quad &gt; tri in 2D. So meshing isn't just "fill the volume" — the element type chosen drives both the algorithm difficulty (hex is hard) and the downstream accuracy.</p>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>When is the extra effort of a structured hex mesh worth it over an automatic tet mesh?</summary><div class="qa-body">Structured/hex is worth the blocking effort when: (1) accuracy per DOF matters and the budget is tight — hex elements give better accuracy for fewer DOFs, decisive for large models; (2) the physics has a direction to align with — boundary layers in CFD, through-thickness gradients, stress flow in a known direction, where aligned hex resolves gradients far better than isotropic tets; (3) plasticity/near-incompressibility — hex resists volumetric locking where TET4 fails (FEA-core deep dive); (4) the geometry is mappable/sweepable (prismatic, blade passages) so blocking is feasible; (5) repeated/parametric runs amortize the meshing effort. It's <em>not</em> worth it when geometry is topologically complex (automatic hex is unsolved in general), the analysis is a one-off, or tets with local refinement already meet accuracy needs cheaply enough. Your blade-passage work is a case where structured/hybrid pays off — alignment and accuracy per DOF justify the transition machinery.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Delaunay triangulation</span></h2>
+<p>The foundational unstructured-meshing concept. Own the empty-circumcircle property and why it gives good triangles.</p>
+
+<h3>2.1 Definition &amp; the empty-circle property</h3>
+<div class="keyres def">A triangulation of a point set is <strong>Delaunay</strong> if the circumcircle of every triangle contains no other point of the set in its interior (the "empty circumcircle" property). It is the dual of the Voronoi diagram (each Voronoi cell = region closest to one point).</div>
+
+<h3>2.2 Why Delaunay is "good": the max-min angle property</h3>
+<div class="keyres thm">Among all triangulations of a point set, the Delaunay triangulation <strong>maximizes the minimum angle</strong> (it is the lexicographic max-min-angle triangulation). It therefore avoids skinny slivers as much as the point set allows — directly the quality you want for FE elements.</div>
+<p><strong>Why (via edge flips):</strong> for two triangles sharing an edge inside a convex quad, exactly one of the two diagonal choices is Delaunay; by the inscribed-angle theorem, the non-Delaunay diagonal subtends a larger angle from inside the circumcircle, forcing a smaller minimum angle. Flipping to the Delaunay diagonal never decreases the local minimum angle, so the globally flip-stable triangulation is the max-min optimum (Lawson's flip algorithm).</p>
+
+<h3>2.3 Construction</h3>
+<ul>
+  <li><strong>Incremental insertion:</strong> add points one at a time; locate the containing triangle, retriangulate the cavity of triangles whose circumcircles contain the new point (Bowyer–Watson), restoring the empty-circle property.</li>
+  <li>Relies on the <strong>in-circle predicate</strong> (a 4×4 determinant sign — geometry deep dive, Part 2). Robustness here is essential: an inconsistent in-circle test produces invalid topology.</li>
+</ul>
+
+<h3>2.4 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>Given only the empty-circumcircle property, reason out why Delaunay maximizes the minimum angle.</summary><div class="qa-body">Consider any two adjacent triangles forming a convex quadrilateral with a shared diagonal; there are two ways to triangulate it (the two diagonals). The Delaunay choice is the one where neither opposite vertex lies inside the other triangle's circumcircle. By the inscribed-angle theorem, a vertex <em>inside</em> a circle subtends a larger angle on a chord than one <em>on</em> the circle — so the non-Delaunay diagonal creates a triangle with a vertex inside the circumcircle, which forces a larger angle there and correspondingly a <em>smaller</em> minimum angle elsewhere in the pair. Therefore flipping to the Delaunay diagonal never decreases the smaller of the angles. Since this holds for every flippable edge, the triangulation that is stable under all such flips (the Delaunay triangulation) is the one whose minimum angle cannot be increased by any flip — the lexicographic max-min-angle optimum (Lawson). This inscribed-angle + edge-flip argument is the elegant proof sketch, and explains why Delaunay gives FE-quality triangles.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Delaunay refinement &amp; constrained Delaunay</span></h2>
+<p>Raw Delaunay of given points isn't a mesh — you must insert points to control size and quality, and respect boundaries.</p>
+
+<h3>3.1 Constrained Delaunay</h3>
+<p>FE meshing must respect the domain boundary and internal interfaces — edges that <em>must</em> appear in the mesh. A <strong>constrained Delaunay triangulation</strong> forces those edges to be present while keeping the rest as Delaunay as possible. Without constraints, the triangulation would ignore concave boundaries or material interfaces.</p>
+
+<h3>3.2 Refinement (Ruppert / Chew)</h3>
+<ol class="deriv">
+  <li>Start from a constrained Delaunay triangulation of the boundary.</li>
+  <li>Find a "bad" triangle (too large, or minimum angle below a threshold).</li>
+  <li>Insert a new point at its circumcenter (the location that most improves the empty-circle/quality), retriangulate locally.</li>
+  <li>Handle boundary-edge encroachment specially (split the edge instead) to avoid degenerate boundary triangles.</li>
+  <li>Repeat until all triangles meet the size and minimum-angle criteria.</li>
+</ol>
+<div class="keyres">Delaunay refinement provably produces meshes with a guaranteed minimum angle (≈20–30° in 2D) and graded sizing — the theoretical backbone of robust 2D/surface meshing. In 3D, the analogous guarantees are weaker (sliver tetrahedra can survive refinement), which is part of why 3D meshing is harder.</div>
+
+<h3>3.3 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Why does Delaunay refinement insert points at circumcenters rather than, say, triangle centroids?</summary><div class="qa-body">Inserting at the <strong>circumcenter</strong> is what makes the quality guarantee work. The circumcenter is, by construction, equidistant from the bad triangle's three vertices at the circumradius — placing a point there is the move that most directly attacks the empty-circle violation and the skinny-triangle problem: it is guaranteed to be at least a certain distance from existing points (related to the local feature size), so it improves the minimum angle without creating new short edges, and the process provably terminates with a bounded minimum angle. A centroid, by contrast, can sit close to an existing vertex (especially in a skinny triangle), creating new short edges and small angles — defeating the purpose and potentially preventing termination. The circumcenter choice ties the algorithm to the Delaunay empty-circle property it's enforcing (Part 2), which is why Ruppert/Chew refinement uses it and can prove angle bounds. (Encroached boundary edges are the exception — there you split the edge instead, to avoid placing circumcenters outside the domain.)</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">The advancing front method</span></h2>
+<p>The main alternative to Delaunay for unstructured meshing, prized for boundary-conforming quality.</p>
+
+<h3>4.1 The idea</h3>
+<ol class="deriv">
+  <li>Start with the discretized boundary as the initial "front" (the set of edges/faces between meshed and unmeshed regions).</li>
+  <li>Pick a front edge; create a new well-shaped element (triangle/tet) inward by placing a new node at an ideal position (size/quality-driven), or connecting to a nearby existing front node.</li>
+  <li>Update the front: remove covered edges, add new exposed ones.</li>
+  <li>Repeat, marching inward, until the front closes (the domain is filled).</li>
+</ol>
+
+<h3>4.2 Trade-offs vs Delaunay</h3>
+<table>
+  <tr><th></th><th>Advancing front</th><th>Delaunay refinement</th></tr>
+  <tr><td>Boundary quality</td><td>excellent — elements grow from the boundary, naturally aligned</td><td>good, but boundary handled via encroachment rules</td></tr>
+  <tr><td>Interior</td><td>fronts can collide awkwardly (closure region quality)</td><td>uniform quality guarantee</td></tr>
+  <tr><td>Robustness/guarantees</td><td>heuristic; closure can fail/produce poor elements</td><td>provable angle bounds (2D)</td></tr>
+  <tr><td>Boundary layers</td><td>natural (grow layered elements from walls)</td><td>less natural</td></tr>
+</table>
+<p>Many production meshers <strong>hybridize</strong>: advancing front for boundary-layer/near-wall quality, Delaunay for interior fill — getting the best of both.</p>
+
+<h3>4.3 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Why is advancing front especially suited to boundary layers, and where does it struggle?</summary><div class="qa-body">Advancing front grows elements <em>inward from the boundary</em>, one layer at a time, with node placement controlled by size and direction — so it naturally creates the thin, wall-aligned, high-aspect-ratio elements that boundary layers (CFD viscous regions, Part 8) require, stacked in orderly layers normal to the wall. The front's directionality is exactly what boundary layers need. Where it struggles: in the <strong>interior closure region</strong> where advancing fronts from different boundaries collide — reconciling two fronts can produce poorly shaped elements or require special "front merging" logic, and unlike Delaunay refinement it offers no global quality guarantee (it's heuristic, so closure can occasionally fail or need fallback). This is why hybrid meshers use advancing front for the near-wall/boundary-layer zone and switch to Delaunay (with its empty-circle quality) for the isotropic interior — combining front-quality at boundaries with guaranteed interior quality.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Quad &amp; hex meshing — and why hex is hard</span></h2>
+<p>Quadrilateral and hexahedral meshing is more valuable (accuracy per DOF) and far harder than tri/tet. Understanding why is a frequent interview point.</p>
+
+<h3>5.1 The methods</h3>
+<ul>
+  <li><strong>Mapped meshing:</strong> map a structured grid onto a 4-sided (2D) or 6-sided (3D) region via a transfinite/elliptic map. Highest quality, but the region must be "mappable" (right topology).</li>
+  <li><strong>Sweeping (2.5D):</strong> mesh a source face, sweep the quad mesh along a path to a target face — works for extrudable/prismatic volumes (many mechanical parts).</li>
+  <li><strong>Paving (2D quads):</strong> advancing-front for quads — lay rows of quads inward from the boundary.</li>
+  <li><strong>Multiblock:</strong> manually (or semi-automatically) decompose the domain into mappable/sweepable blocks, mesh each — the labor-intensive route for complex hex meshes (your blocking work).</li>
+</ul>
+
+<h3>5.2 Why automatic all-hex meshing is essentially unsolved</h3>
+<div class="keyres">Unlike tets (Delaunay/advancing-front fill any volume automatically), there is no robust general algorithm to fill an arbitrary 3D volume with well-shaped hexes. Topological constraints are severe: a hex mesh imposes global parity/connectivity conditions (the dual-sheet structure must close consistently), so local decisions have global consequences. Hence hex meshing remains semi-manual (blocking, sweeping) for complex geometry — the single biggest reason structured/hex meshing is expensive and a specialist skill.</div>
+
+<h3>5.3 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Explain to an interviewer why tets can be meshed automatically but hexes generally cannot.</summary><div class="qa-body">Tetrahedra fill space flexibly: any point set can be tetrahedralized (Delaunay), and refinement/advancing-front can fill an arbitrary volume by local decisions that always have a valid local completion — there are no global topological obstructions to placing one more tet. Hexahedra are far more constrained: a conformal all-hex mesh has a rigid combinatorial structure (the "dual" consists of surfaces/sheets of hex faces that must enter and exit the volume consistently and close on themselves), so a local choice of how to place hexes propagates globally and must satisfy parity/connectivity conditions across the whole domain. Satisfying these globally for arbitrary geometry is an unsolved combinatorial problem — there's no general algorithm guaranteeing a valid, good-quality all-hex fill. That's why hex meshing relies on geometry decomposition into mappable/sweepable blocks (manual blocking) or sweeping prismatic regions, and why it's labor-intensive and a valued skill — directly relevant to your structured/hybrid pipeline experience. Mentioning the dual-sheet/topology reason (not just "it's hard") signals real depth.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Mesh quality metrics — validity vs quality</span></h2>
+<p>A mesh can be valid yet terrible. Knowing the metrics and what each controls is core competence.</p>
+
+<h3>6.1 Validity first</h3>
+<div class="keyres">An element is <strong>valid</strong> if its mapping is non-degenerate everywhere — det(J) &gt; 0 at all points (no inversion/folding; FEA-core deep dive, Part 4). Validity is necessary but not sufficient: a valid element can still be badly shaped and ruin accuracy/conditioning.</div>
+
+<h3>6.2 The quality metrics</h3>
+<table>
+  <tr><th>Metric</th><th>Measures</th><th>Why it matters</th></tr>
+  <tr><td>Scaled Jacobian</td><td>min det(J) normalized by ideal (−1..1)</td><td>shape distortion; near 0 → ill-conditioned, inaccurate; the primary metric</td></tr>
+  <tr><td>Aspect ratio</td><td>longest/shortest extent</td><td>high → shear locking (FEA-core), interpolation error, anisotropic accuracy</td></tr>
+  <tr><td>Skewness</td><td>deviation of angles from ideal</td><td>skewed elements degrade accuracy &amp; conditioning</td></tr>
+  <tr><td>Warpage</td><td>non-planarity of quad faces</td><td>warped faces lose accuracy in shells/hexes</td></tr>
+  <tr><td>Min/max angle, taper</td><td>angle extremes</td><td>very small/large angles → poor interpolation</td></tr>
+</table>
+
+<h3>6.3 Why quality drives accuracy &amp; conditioning</h3>
+<p>From the FEA-core deep dive: distorted elements inflate interpolation error (the isoparametric map departs from affine, degrading completeness) and spike the local condition number (J⁻¹ becomes large), producing noisy stresses and slow/inaccurate solves. So quality thresholds (e.g. scaled Jacobian &gt; 0.2–0.3) aren't arbitrary — they bound these two error sources.</p>
+
+<h3>6.4 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Why is "det(J) &gt; 0 everywhere" necessary but not sufficient for a good element?</summary><div class="qa-body">det(J) &gt; 0 only guarantees the element isn't <em>inverted/folded</em> — the isoparametric map is locally invertible, so integrals and the stiffness are well-defined (validity). But a valid element can still be badly shaped: a sliver with a high aspect ratio, large skew, or near-degenerate angles has det(J) positive yet small or wildly varying. Consequences (FEA-core deep dive): the map is far from affine, so polynomial completeness degrades and interpolation error inflates; J⁻¹ becomes large, spiking the local condition number and producing noisy stresses and a harder solve; and in quadratic elements det(J) can even go negative <em>between</em> sample points though positive at Gauss points. So validity (det J &gt; 0) is the floor, but quality metrics — scaled Jacobian, aspect ratio, skew, warpage — are what actually bound accuracy and conditioning. A mesher must check both, and "it meshed" (valid) is not "it's a good mesh" (quality). This validity-vs-quality distinction is a clean, frequently-asked point.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Sizing, gradation &amp; adaptivity</span></h2>
+<p>Where to put elements is as important as their shape. Good sizing concentrates DOFs where the solution varies and coarsens elsewhere.</p>
+
+<h3>7.1 Curvature-based sizing</h3>
+<p>To keep the faceting (chord/sag) error δ below tolerance on a feature of radius r, the element size obeys (geometry deep dive, Part 7):</p>
+<div class="formula">h ≈ √(8 r δ) — tight fillets/curvature demand fine elements, scaling like √r</div>
+<ol class="deriv">
+  <li>Sagitta of a chord on a circle radius r subtending half-angle θ: δ = r(1 − cos θ) ≈ rθ²/2.</li>
+  <li>Chord length h = 2r sin θ ≈ 2rθ.</li>
+  <li>Eliminate θ: θ ≈ √(2δ/r), so h ≈ 2r√(2δ/r) = √(8rδ).</li>
+</ol>
+
+<h3>7.2 Gradation</h3>
+<div class="keyres">Mesh size should vary smoothly — a <strong>growth ratio</strong> (adjacent element size ratio) of ~1.2–1.5 is typical. Abrupt size jumps create distorted transition elements and poor accuracy. Gradation lets you be fine at hotspots and coarse in the bulk without quality loss — the efficiency lever that makes large models feasible.</p></div>
+
+<h3>7.3 Adaptive refinement (error-driven)</h3>
+<ul>
+  <li><strong>h-adaptivity:</strong> refine element size where an error indicator (e.g. ZZ stress-jump recovery, FEA-core deep dive, Part 8) is large.</li>
+  <li><strong>p-adaptivity:</strong> raise polynomial order locally.</li>
+  <li><strong>r-adaptivity:</strong> relocate nodes to concentrate resolution.</li>
+  <li>The loop: solve → estimate error → refine where indicated → re-solve, until a target accuracy is met — automating "refine where it matters."</li>
+</ul>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Estimate the element count to mesh a turbine casing capturing its smallest fillet, and explain why gradation is essential.</summary><div class="qa-body">Start from the governing feature: the smallest fillet radius r (say a few mm); to capture the stress gradient there you need ~6–10 elements around the fillet arc, so local size h ~ r/4 (a fraction of a mm to ~1 mm). The casing is ~0.5 m scale. If you used that fine size <em>uniformly</em>, the count would be ~(L/h)³ — astronomically large (billions), utterly infeasible. <strong>Gradation</strong> is what makes it tractable: keep h small only near fillets/holes/contact, then grow elements (ratio ~1.2) outward to a coarse size in the unstressed barrel — concentrating DOFs where the solution varies (curvature-based sizing, h≈√(8rδ)) and coarsening elsewhere. With grading, the realistic count lands in the ~1–10M element range depending on the number of small features, not billions. The reasoning chain — governing feature sets local h → grade aggressively outward → estimate by zones — is the deliverable, and it's exactly the meshing-spec logic behind your pipeline work.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Boundary layers, hybrid meshing &amp; transitions</span></h2>
+<p>The home of your blade–endwall pipeline: joining structured and unstructured regions and resolving near-wall physics.</p>
+
+<h3>8.1 Boundary-layer meshes (CFD)</h3>
+<p>Viscous flow needs many thin, wall-aligned, high-aspect-ratio layers to resolve the steep near-wall gradient (controlled by y⁺). These are grown by advancing front from the wall (Part 4) and then transitioned to the isotropic interior mesh. High aspect ratio is intentional here (the gradient is one-directional) — the opposite of the "avoid high aspect ratio" rule for isotropic stress problems.</p>
+
+<h3>8.2 Hybrid meshing</h3>
+<p>Combine element types: hex/prism boundary layers + tet interior, or structured blocks + unstructured fill, joined with pyramid transition elements (hex/prism face → tet). This captures near-wall/aligned physics with hex while letting tets handle topological complexity — the practical compromise for complex geometry needing local structure.</p>
+
+<h3>8.3 Mesh transitions — your H→O/H pipeline</h3>
+<div class="keyres">A <strong>transition</strong> joins meshes of different topology/density conformally. In turbomachinery, an H-mesh (good for passages) meets an O- or H-mesh around the blade (good for the curved surface and boundary layer); the transition region must connect them without hanging nodes, with acceptable quality, and respecting the constructed transition <em>surfaces</em> (geometry deep dive — NURBS/B-spline construction with controlled continuity). This is precisely your blade–endwall pipeline: build clean transition geometry, then a conformal hybrid mesh across the H→O/H interface.</div>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>Walk through your blade–endwall transition pipeline in this module's vocabulary, and name the quality risks.</summary><div class="qa-body">The pipeline joins a structured blade mesh (O- or H-topology around the curved blade surface, with boundary-layer-like resolution) to the endwall/passage mesh (H-topology) through a transition region. In this vocabulary: (1) <strong>geometry first</strong> — construct the transition <em>surfaces</em> (NURBS/B-spline, geometry deep dive Parts 4–6) with appropriate G¹/G² continuity to neighbors so the mesh isn't forced into distortion; ensure watertightness (no gaps/slivers, Part 9). (2) <strong>conformal connection</strong> — the H→O/H interface must share full faces/edges (no hanging nodes, Part 1) so the FE mesh is compatible without ties. (3) <strong>quality control</strong> — the risk zones are the transition cells where topology changes: watch scaled Jacobian, aspect ratio, and skew (Part 6); abrupt size jumps cause distorted transition elements, so control gradation (Part 7). (4) <strong>element type</strong> — hex/prism in the structured blade region for accuracy and boundary-layer alignment, transitioning (possibly via pyramids/prisms) to the passage mesh. Quality risks: skewed/inverted cells at the topology change, poor scaled Jacobian where blocks merge, size-jump distortion, and surface-continuity kinks propagating into element distortion. Framing it this way shows you operate at the geometry–mesh interface with the right concepts — exactly the differentiator for the target role; be honest about which parts you built vs which used a kernel/tool.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Meshing in practice — robustness &amp; failure modes</span></h2>
+<p>Real meshing is dominated by geometry problems and robustness, not the textbook algorithms.</p>
+
+<h3>9.1 "Meshing failed" is usually a geometry problem</h3>
+<p>From the geometry deep dive (Part 9): gaps/overlaps between trimmed faces, slivers, tiny edges, and over-detailed features are the usual culprits. The cure is upstream — heal/stitch the geometry, defeature insignificant features, apply virtual topology — before blaming the mesher. A watertight, clean B-rep is the precondition for reliable meshing.</p>
+
+<h3>9.2 Common failure modes &amp; fixes</h3>
+<table>
+  <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+  <tr><td>Mesh leaks / free edges</td><td>gaps between faces (geometry)</td><td>stitch/heal to watertight; tolerance check</td></tr>
+  <tr><td>Tiny elements everywhere</td><td>slivers/short edges/tiny features</td><td>defeature or virtual topology (judgment!)</td></tr>
+  <tr><td>Inverted/low-Jacobian cells</td><td>distorted blocking; bad transition</td><td>improve blocking; smooth/optimize mesh</td></tr>
+  <tr><td>Poor near-wall resolution</td><td>missing boundary layers</td><td>add inflation/BL layers</td></tr>
+  <tr><td>Hex mesher fails on a region</td><td>non-sweepable/non-mappable topology</td><td>decompose into mappable blocks, or hybrid with tets</td></tr>
+</table>
+
+<h3>9.3 Mesh smoothing &amp; optimization</h3>
+<p>After generation, post-processing improves quality: <strong>Laplacian smoothing</strong> (move each node toward its neighbors' centroid — cheap, but can invert elements on concave boundaries) and <strong>optimization-based smoothing</strong> (move nodes to maximize a quality metric, safer). Topological cleanup (swap/collapse) removes bad local configurations. These rescue a mostly-good mesh without full remeshing.</p>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>Laplacian smoothing improves average quality but suddenly inverts a few elements near a concave boundary. Why, and what do you use instead?</summary><div class="qa-body">Laplacian smoothing moves each interior node to the centroid (average) of its neighbors. Near a <em>concave</em> boundary, the neighbor centroid can lie <em>outside</em> the domain or across a boundary, so moving the node there pushes it past adjacent elements and inverts them (negative Jacobian) — the method blindly averages without checking element validity or the boundary's concavity. Fixes: (1) use <strong>smart/constrained Laplacian</strong> — only apply the move if it improves (or at least doesn't worsen) the local minimum quality and keeps all incident elements valid; (2) use <strong>optimization-based smoothing</strong> — relocate each node to maximize a quality metric (e.g. minimum scaled Jacobian of incident elements) subject to validity, which explicitly avoids inversion; (3) constrain boundary and near-boundary nodes appropriately, and combine smoothing with topological cleanup. The general lesson: pure Laplacian is cheap but unsafe on concave/irregular regions; quality-aware (optimization-based) smoothing is the robust choice. This is a concrete, practical answer that shows hands-on meshing understanding.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis — the mesh as an engineering decision</span></h2>
+<p>Tie meshing to geometry upstream and accuracy downstream, and consolidate with synthesis problems.</p>
+
+<h3>10.1 The pipeline</h3>
+<div class="diagram"><pre>
+ CAD GEOMETRY (B-rep, trimmed surfaces) ── DD-05
+      │  heal / defeature / virtual topology (Part 9)
+ CLEAN, WATERTIGHT GEOMETRY
+      │  choose strategy: structured? unstructured? hybrid? (Part 1,5)
+ SIZING FIELD (curvature h≈√(8rδ), gradation, BL) ── Part 7,8
+      │  generate: Delaunay / advancing front / mapped / swept (Part 2-5)
+ RAW MESH
+      │  quality check + smoothing/optimization (Part 6,9)
+ ANALYSIS-READY MESH ──► FEA accuracy &amp; conditioning ── DD-03
+</pre><div class="cap">FIG DD06 — MESHING FROM CLEAN GEOMETRY TO ANALYSIS-READY ELEMENTS.</div></div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Trace how a single bad element can corrupt an analysis, across meshing, FEA, and numerics.</summary><div class="qa-body">A single distorted element (low scaled Jacobian, Part 6) cascades: (1) <strong>FEA accuracy</strong> — its near-degenerate isoparametric map departs from affine, inflating local interpolation/stress error and producing a noisy hotspot (FEA-core deep dive, Parts 4,9); (2) <strong>conditioning</strong> — J⁻¹ becomes large, spiking the local condition number and thus the global κ, which slows iterative solvers (~√κ more CG iterations) and amplifies round-off into the solution (numerical/math deep dives); (3) <strong>explicit dynamics</strong> — if it's also tiny, Δt_crit ≈ h_min/c collapses, throttling the entire explicit analysis (numerical deep dive, Part 8); (4) <strong>diagnosis confusion</strong> — the bad element can make a converged solve look locally wrong, masquerading as a physics problem. The fix is upstream: detect via quality metrics, smooth/optimize or remesh locally, or fix the geometry/blocking that caused it. One element threading through three modules is exactly the integrated picture interviewers reward.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>Reconcile the conflicting advice "avoid high-aspect-ratio elements" with "use thin boundary-layer elements."</summary><div class="qa-body">Both are right in their context because aspect ratio is only harmful when it's <em>misaligned with the solution gradient</em>. For isotropic stress problems (a fillet, a bulk solid), the solution varies comparably in all directions, so a high-aspect-ratio element under-resolves one direction while over-resolving another — wasted DOFs and shear locking / interpolation error (FEA-core deep dive) — hence "avoid high aspect ratio." For boundary layers (viscous CFD near a wall, or a steep through-thickness gradient), the solution varies steeply in <em>one</em> direction (normal to the wall) and slowly along it, so thin elements stacked normal to the wall — high aspect ratio <em>aligned</em> with the gradient — resolve the steep direction efficiently without wasting elements along the wall. The unifying principle: element shape should match the <em>anisotropy of the solution</em>. High aspect ratio is bad when isotropic accuracy is needed, good when the physics is genuinely one-directional. Stating that principle (not just the two rules) shows you understand <em>why</em>, which is the senior signal.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-06</b>If you can prove Delaunay's max-min-angle property, explain why hex meshing is unsolved, distinguish validity from quality, derive h≈√(8rδ), and narrate your transition pipeline in mesh-theory vocabulary, you have interview-grade meshing command — and the transition work is a differentiator. Next: <a href="deep-modeling.html">Mathematical modeling deep dive (DD-07)</a>. Quick-reference summary: <a href="mod-meshing.html">MOD-06</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

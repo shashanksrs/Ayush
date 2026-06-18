@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mathematical FEA — Core — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-03</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — the heart of the loop</b></div>
+    <div class="tb-cell">SCHEDULE<b>Weeks 5–6</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~40 h</b></div>
+    <div class="tb-cell">FEEDS<b>MOD-04 · R2 deep-dive round</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Mathematical FEA — core</h1>
+    <p>For methods roles, this module is the interview. You must be able to take a blank whiteboard from PDE → weak form → matrix equation without notes, and explain every element-technology pathology you've ever seen in practice.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-fea-core.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: FEA core (DD-03)</b>
+  <span>10-part full derivation — strong→weak form, elements, isoparametric Jacobian, integration, locking, convergence, worked 1D &amp; CST. Self-contained.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Strong form → weak form → Galerkin (the spine)</span></h2>
+<p><strong>1D bar, the canonical derivation — rehearse until it's 4 minutes flat:</strong></p>
+<ol>
+  <li><strong>Strong form:</strong> (EA u′)′ + f = 0 on (0,L); u(0)=0 (essential BC); EA u′(L)=T (natural BC). Demands u twice-differentiable.</li>
+  <li><strong>Weight &amp; integrate:</strong> ∫₀ᴸ [(EA u′)′ + f] v dx = 0 for all admissible v (v(0)=0).</li>
+  <li><strong>Integrate by parts:</strong> −∫ EA u′ v′ dx + [EA u′ v]₀ᴸ + ∫ f v dx = 0 ⇒ <span class="formula" style="display:inline;padding:2px 8px">∫ EA u′v′ dx = ∫ f v dx + T v(L)</span></li>
+  <li><strong>Read off the wins:</strong> only first derivatives ⇒ C⁰ piecewise-linear functions admissible; traction T entered by itself ⇒ natural BC needs no enforcement; the form is symmetric ⇒ K symmetric.</li>
+  <li><strong>Galerkin:</strong> u_h = Σ uⱼNⱼ, v = Nᵢ ⇒ K u = F with Kᵢⱼ = ∫EA Nᵢ′Nⱼ′ dx, Fᵢ = ∫fNᵢ dx + T Nᵢ(L).</li>
+</ol>
+<p><strong>Vocabulary to deploy precisely:</strong> trial vs test space; essential (Dirichlet, on the space) vs natural (Neumann, in the form) BCs; weighted residuals family — Galerkin (w = trial basis), collocation (w = delta functions), least squares. Galerkin with symmetric a(·,·) ⇔ Ritz minimization of potential energy.</p>
+<div class="note"><b>WHY "WEAK"?</b>It weakens smoothness demands on the solution (derivatives moved onto the test function) and enforces the PDE in an averaged/integral sense rather than pointwise. Both meanings are true; give both.</div>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">3D elasticity weak form</span></h2>
+<div class="formula">Find u ∈ V: ∫_Ω ε(v):C:ε(u) dΩ = ∫_Ω b·v dΩ + ∫_Γₜ t̄·v dΓ ∀ v ∈ V₀</div>
+<ul>
+  <li>Discretize: u_h = N d, ε = B d ⇒ K = ∫ BᵀCB dΩ, F = ∫NᵀbdΩ + ∫Nᵀt̄ dΓ.</li>
+  <li>B contains shape-function derivatives — engineering strain ordering with the √-free Voigt convention; know that C in Voigt is 6×6 symmetric.</li>
+  <li>Existence/uniqueness intuition (Lax–Milgram in words): bounded + coercive bilinear form on the right space ⇒ unique solution. Coercivity ≙ material stability + sufficient constraints — the math behind §SPD in <a href="mod-math.html">MOD-01</a>.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Shape functions</span></h2>
+<ul>
+  <li><strong>Required properties:</strong> Kronecker delta at nodes (Nᵢ(xⱼ)=δᵢⱼ), partition of unity (ΣNᵢ=1 — rigid body translation representable), linear completeness (Σ Nᵢxᵢ = x — constant strain representable). Completeness + compatibility ⇒ convergence (the classical conditions).</li>
+  <li>1D linear &amp; quadratic; 2D: T3 (CST — constant strain, stiff, fine for fillers), T6, Q4 (bilinear — contains the xy "twist" term), Q8/Q9; 3D: TET4 (avoid in stress regions — overly stiff, constant strain), TET10, HEX8, HEX20 — match this to your turbine practice: HEX-dominant meshes in life-critical regions, TET10 where geometry forces it, TET4 essentially never for stress.</li>
+  <li>Lagrange vs serendipity families (Q9 vs Q8: internal node, completeness differences).</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Isoparametric mapping &amp; the Jacobian</span></h2>
+<ul>
+  <li>Same N's interpolate geometry and field: x(ξ)=ΣNᵢxᵢ, u(ξ)=ΣNᵢuᵢ — "iso". Subparametric/superparametric variants exist (geometry order vs field order).</li>
+  <li>Jacobian J = ∂x/∂ξ; derivatives map by ∂N/∂x = J⁻¹∂N/∂ξ; volume element dΩ = det J dξ.</li>
+  <li><strong>det J ≤ 0 anywhere ⇒ invalid element</strong> (folded mapping). Distortion degrades accuracy before it kills validity — interior angles, aspect ratio, mid-node placement (quadratic elements: mid-node beyond the quarter point flips J — and deliberately AT the quarter point creates the 1/√r singularity used in crack-tip quarter-point elements: a beautiful bridge to your <a href="proj-franc3d.html">FRANC3D work</a>).</li>
+  <li><strong>Hand-compute once (whiteboard staple):</strong> Q4 with nodes (0,0),(2,0),(2,1),(0,1): J = [[1,0],[0,0.5]], det J = 0.5 = area ratio (element area 2 / parent area 4). Then distort one node and discuss.</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Element pathologies (locking, hourglassing, shear panels)</span></h2>
+<table>
+  <tr><th>Pathology</th><th>Mechanism</th><th>Symptom</th><th>Cures</th></tr>
+  <tr><td>Shear locking</td><td>Linear elements can't represent pure bending without parasitic shear (Q4's bilinear field forces spurious γ in bending)</td><td>Way too stiff in bending; convergence from below, slowly</td><td>Quadratic elements; reduced integration; incompatible/enhanced modes; assumed strain (B-bar)</td></tr>
+  <tr><td>Volumetric locking</td><td>Near-incompressibility (ν→0.5, or isochoric plastic flow!) over-constrains volume at every Gauss point</td><td>Overstiff, checkerboard pressure</td><td>Selective reduced integration, B-bar, mixed u-p formulation, hybrid elements</td></tr>
+  <tr><td>Hourglassing</td><td>Reduced integration leaves zero-energy deformation modes (rank-deficient kᵉ)</td><td>Zigzag displacement patterns, garbage stress; explicit codes report HG energy</td><td>Hourglass stabilization stiffness/viscosity; fully integrated or enhanced elements; monitor HG/internal energy ratio &lt; ~10%</td></tr>
+</table>
+<div class="tip"><b>YOUR ANCHOR</b>Large plastic strains at your NAI valve interface = nearly isochoric flow = volumetric locking risk with fully integrated linear hexes. If you used default ANSYS 186/185 with B-bar / enhanced strain, say so and explain why it matters. Turning a GUI default into a theory-backed choice is exactly the methods-interview move.</div>
+
+<h2 id="s6"><span class="secno">§6</span><span class="sec-title">Convergence, error, patch test</span></h2>
+<ul>
+  <li><strong>A priori:</strong> for smooth solutions, energy-norm error ~ O(hᵖ), displacement L2 ~ O(hᵖ⁺¹) with polynomial degree p. Singularities (re-entrant corners, crack tips, point loads) cap the rate at the singularity strength regardless of p — the reason "stress at a sharp notch never converges" and why your NDS work used scaled/feature-based limits rather than chasing peak FE stress.</li>
+  <li>h-, p-, hp-refinement; adaptive refinement driven by <strong>a posteriori</strong> estimators — know the recovery-based Zienkiewicz–Zhu idea: superconvergent patch-recovered stress σ* vs raw σ_h, error ≈ ‖σ*−σ_h‖. ANSYS energy-error norm is exactly this family.</li>
+  <li><strong>Patch test:</strong> impose a constant-strain field on an arbitrary patch of distorted elements; exact reproduction required ⇒ completeness + compatibility verified ⇒ convergence (engineering certificate for new element formulations).</li>
+  <li>Verification ritual you already do (mesh convergence on the split-case) — now narrate it with Richardson-extrapolation language: successive refinements, observed order, asymptotic range. Full treatment in <a href="mod-vv.html">V&amp;V</a>.</li>
+</ul>
+
+<h2 id="s7"><span class="secno">§7</span><span class="sec-title">From elements to equations: assembly &amp; constraints</span></h2>
+<ul>
+  <li>Assembly = scatter-add of element kᵉ via connectivity (location arrays); K sparse because shape functions have local support.</li>
+  <li>Essential BCs: row/column elimination vs penalty vs Lagrange multipliers — same trichotomy reappears for MPCs and contact. Penalty: easy, conditioning cost. Lagrange: exact, saddle-point (indefinite) system. Your CERIG/RBE3-style couplings in submodels live here — know that RBE3 distributes loads (interpolation constraint) vs rigid links (RBE2/CERIG) which add stiffness.</li>
+  <li>Submodelling (your daily bread): cut-boundary displacements from coarse global model interpolated onto fine local model boundary — valid when cut is far enough that local detail doesn't change global response (St. Venant). Be ready for "how do you verify the cut location?" → compare stress at cut from both models.</li>
+</ul>
+
+<h2 id="whiteboard"><span class="secno">§8</span><span class="sec-title">Whiteboard exercise (timed: 15 min)</span></h2>
+<div class="note"><b>TASK</b>"Take the 1D bar with varying EA(x) and distributed load, derive everything to the assembled 2-element system, then tell me the convergence rate and one way to double it."</div>
+<p>Target performance: derivation (§1) in 5 min; element matrices for linear elements via 1-point Gauss (exact for constant EA) in 4 min; assembly picture in 2 min; "energy error O(h), displacement O(h²); use quadratic elements → O(h²)/O(h³)" plus the caveat "provided the solution is smooth" in 1 min. Practice with a timer in Week 6.</p>
+
+<h2 id="qa"><span class="secno">§9</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why do we need the weak form at all?</summary><div class="qa-body">Three reasons, give all: (1) it lowers continuity requirements — second derivatives move off the unknown, letting simple C⁰ piecewise polynomials work; (2) natural BCs (tractions) appear automatically in the boundary term; (3) it produces symmetric, sparse, well-structured systems and is the natural home of energy methods. Close with: "the strong form is recovered if the weak solution happens to be smooth enough — they're equivalent under regularity."</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>What's the difference between essential and natural boundary conditions?</summary><div class="qa-body">Essential (Dirichlet, displacement): imposed on the function space itself — trial functions must satisfy them, test functions vanish there. Natural (Neumann, traction): emerge in the boundary term of integration by parts and are satisfied weakly — you never "apply" them to the space. Practical tell: in any FE code, displacements constrain DOFs; pressures/forces just add to the load vector. A traction-free surface needs nothing at all — it's the natural condition with t̄=0.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>What happens if det J becomes negative in one corner of an element?</summary><div class="qa-body">The parent→physical mapping folds over itself: non-invertible, negative volume contribution at those Gauss points, garbage strains. Codes either error out or silently corrupt results if it only happens between Gauss points. Causes: badly distorted quads/hexes, mid-side nodes past the limit on quadratic elements, aggressive morphing/large deformation (re-meshing needed). Tie-in: quarter-point placement deliberately creates a controlled J singularity at crack tips to embed the 1/√r field — your FRANC3D meshes do this.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Explain shear locking like I'm a new graduate, then like I'm a solver developer.</summary><div class="qa-body"><strong>Graduate:</strong> a 4-node quad bent like a beam wants its vertical edges to rotate while top/bottom fibers stretch; its bilinear displacement field can't curve, so it fakes bending with internal shear that shouldn't be there — that fake shear absorbs energy, making the element far too stiff. <strong>Developer:</strong> in pure bending the Q4 kinematics produce parasitic transverse shear strain γ ∝ ξ that full 2×2 integration captures; the shear energy term scales badly with slenderness (stiffness ratio ~ (L/t)²). Cures change the strain interpolation, not the displacement one: selective/reduced integration kills the parasitic term at sampled points; incompatible modes (Wilson) / enhanced assumed strain add the missing curvature; B-bar projects the offending strain. Each cure has its own pathology to manage (hourglassing for RI).</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Why is a TET4 a poor choice in a stress-critical fillet?</summary><div class="qa-body">Constant-strain element: one strain state per element ⇒ needs absurd refinement to resolve gradients; overly stiff (locking-prone in bending and near-incompressible plasticity); stress jumps element-to-element complicate hotspot reading. TET10 fixes representation (linear strain), HEX20 better still per DOF in regular regions. Anchor it: "our turbine practice was hex-dominant in life-critical features, with TET10 transition fills — and my <a href="proj-nds.html">NDS work</a> depended on credible local stresses, so element choice there was a documented decision."</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>State and explain the patch test. Is passing it necessary, sufficient, both?</summary><div class="qa-body">Apply boundary displacements of an arbitrary linear field to a patch of arbitrarily distorted elements with no body load; the FE solution must reproduce the field (constant strain/stress) exactly. It verifies completeness + (weak) compatibility — the classical sufficient conditions for convergence; for conforming elements it's effectively necessary and (with stability) sufficient. Nuance for experts: some nonconforming elements pass a weak patch test and converge; incompatible-mode elements were historically fixed (Taylor's correction) precisely to pass it; stability (no spurious zero-energy modes) must be checked separately — patch test alone doesn't catch hourglassing.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Your stress at a sharp re-entrant corner keeps rising with refinement. What's happening and what do you do?</summary><div class="qa-body">The elastic solution is singular (stress ~ r^{λ−1}, λ&lt;1 from the corner eigenproblem): peak FE stress diverges with refinement by design, so "converge the peak" is a category error. Engineering responses: (1) report a mesh-objective quantity — SIF/energy-release rate, stress at a characteristic distance, hot-spot/linearized stress, or notch-stress per a defined procedure; (2) model the real fillet radius if the physical part has one; (3) for fatigue, use the methods your domain codifies (your NDS limits philosophy: feature-based allowables, not raw peak chasing). This question separates analysts who understand FEA from those who use it — you can answer it from lived experience.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Derive the element stiffness of a 2-node bar with 1-point Gauss and show it's exact. When would 1 point NOT suffice?</summary><div class="qa-body">Linear N's ⇒ B = [−1/L, 1/L] constant; integrand BᵀEA B constant ⇒ any rule integrating constants exactly works: k = EA/L [[1,−1],[−1,1]]. One Gauss point integrates degree ≤1: sufficient. Insufficient when integrand degree rises: variable EA(x) (e.g., tapered — interpolated EA makes integrand quadratic), isoparametric distortion in higher dimensions (non-constant det J / J⁻¹), nonlinear material (integrand no longer polynomial — still use same rule but it's now approximate by convention), consistent mass matrix (N'sᵀN's quadratic ⇒ needs 2 points).</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Mixed u-p formulation: why does it cure volumetric locking and what new problem does it introduce?</summary><div class="qa-body">Near-incompressibility makes the volumetric constraint ∇·u≈0 enforced at every quadrature point of a pure-displacement element — more constraints than DOFs can satisfy ⇒ locking. Mixed form treats pressure p as an independent field enforcing the constraint weakly: fewer, well-posed constraints. New problem: the discrete saddle-point system [[K,G],[Gᵀ,−C]] must satisfy inf–sup/LBB stability — u and p interpolations can't be chosen freely (equal-order u-p unstable without stabilization; Taylor–Hood Q2-Q1 stable). Symptom of violation: spurious checkerboard pressure. Bonus link: same saddle-point math as Lagrange-multiplier contact — one underlying structure, two applications.</div></details>
+
+<h2 id="links"><span class="secno">§10</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Continue to <a href="mod-fea-advanced.html">Advanced FEA</a> (nonlinear, contact, dynamics). Quadrature &amp; solvers detail in <a href="mod-numerical.html">Numerical</a>. Mesh quality in <a href="mod-meshing.html">Meshing</a>.</li>
+  <li>Books: Hughes, <em>The Finite Element Method</em> (the methods-interview canon); Cook–Malkus–Plesha–Witt, <em>Concepts and Applications of FEA</em> (best practical+theory blend — recommended primary text for you); Zienkiewicz–Taylor for reference; Bathe, <em>Finite Element Procedures</em> + his free MIT lectures. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python for Engineering — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-08</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — most exposed gap</b></div>
+    <div class="tb-cell">SCHEDULE<b>Daily, Weeks 1–12</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~60 h cumulative</b></div>
+    <div class="tb-cell">FEEDS<b>R3 coding round · every module's code tasks</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Python for engineering</h1>
+    <p>Your Python is basic and AI-assisted; coding rounds are solo and live. The fix is not a course — it's ~50 unassisted sessions over 12 weeks. This page is the syllabus, the kata sets, and the rules of engagement.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-python.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Python for engineering (DD-08)</b>
+  <span>10-part code-along — language model, NumPy/broadcasting, SciPy, performance, a build-it-yourself 1D FEM, numerics/geometry katas, pytest, and the honest-narrative interview strategy.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s0"><span class="secno">§0</span><span class="sec-title">Rules of engagement (non-negotiable)</span></h2>
+<ul>
+  <li><strong>No AI while writing.</strong> Write first, run, debug yourself. <em>Afterwards</em>, you may ask AI to review your finished code — that's how seniors use it and how you'll describe your workflow in interviews honestly.</li>
+  <li><strong>Type everything; paste nothing.</strong> Muscle memory of syntax is the whole point.</li>
+  <li><strong>Talk aloud while coding</strong> at least once a week — interviews require narrating your thinking; it's a separate skill.</li>
+  <li><strong>Keep a `katas/` folder in Git</strong> (see <a href="mod-cs.html">MOD-09 §5</a>): one file per kata, dated. By Week 12 this is also portfolio evidence.</li>
+  <li>Timebox: weekday katas 45–60 min. If stuck at 30 min, write down where and why — that note is gold for review — then look up the <em>concept</em> (not the solution), and finish.</li>
+</ul>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Environment (one-time, Week 1, ~1 h)</span></h2>
+<ul>
+  <li>Install Python 3.12+ (python.org or Anaconda/Miniconda). Create one environment for prep: <code>python -m venv prep</code> → activate → <code>pip install numpy scipy matplotlib pytest</code>. Know what a virtual environment is and why (dependency isolation) — a real screening question.</li>
+  <li>Editor: VS Code + Python extension. Learn to run a file, use the integrated terminal, and set a breakpoint (debugging without print() is an interview-visible skill).</li>
+  <li>Know the difference: script vs module vs package; <code>if __name__ == "__main__":</code> (asked surprisingly often).</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Core language (Weeks 1–2)</span></h2>
+<ul>
+  <li><strong>Data types &amp; collections:</strong> list / tuple / dict / set — mutability, when each; list comprehensions and dict comprehensions (write 20 of them; they're the idiom interviewers expect); slicing (incl. negative indices, steps).</li>
+  <li><strong>Functions:</strong> default args (and the mutable-default trap — classic question), *args/**kwargs, returning multiple values, lambdas (sparingly), docstrings.</li>
+  <li><strong>Control &amp; iteration:</strong> enumerate, zip, sorted with key=, generators &amp; yield (explain lazily-evaluated iteration), unpacking.</li>
+  <li><strong>Errors &amp; files:</strong> try/except/finally, raising your own exceptions, context managers (<code>with open(...)</code>) — file parsing is THE most common engineering-coding interview task; practice reading CSVs and whitespace-delimited solver outputs with plain Python before reaching for pandas.</li>
+  <li><strong>OOP minimum:</strong> class, __init__, methods, @property, __repr__, inheritance vs composition (prefer composition; be able to say why), dataclasses. Design target: a <code>Node</code>/<code>Element</code>/<code>Mesh</code> trio — doubles as FEM groundwork.</li>
+  <li><strong>Idioms that mark fluency:</strong> truthiness, <code>is</code> vs <code>==</code>, shallow vs deep copy (the aliasing bug every beginner hits — learn it deliberately), f-strings, pathlib.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">NumPy &amp; SciPy (Weeks 2–4, then forever)</span></h2>
+<ul>
+  <li><strong>Arrays:</strong> dtype, shape, reshape; <strong>vectorization</strong> (replace loops with array ops — be able to explain why it's faster: C loops + contiguous memory); broadcasting rules (write the rule: align trailing dims, size-1 stretches); boolean masking &amp; fancy indexing; axis semantics of reductions (sum/max along axis — interviewers love off-by-one-axis traps).</li>
+  <li><strong>Views vs copies:</strong> slices are views (mutating a slice mutates the parent!) — the #1 NumPy bug; <code>.copy()</code> when needed.</li>
+  <li><strong>Linear algebra:</strong> <code>np.linalg.solve</code> (never inv(A)@b — say why: cost + accuracy), <code>eig/eigh</code> (symmetric ⇒ eigh), <code>lstsq</code>, norms, cond. SciPy extras: <code>scipy.sparse</code> (CSR — build one by hand once; it's in the kata list), <code>scipy.sparse.linalg.spsolve/cg</code>, <code>scipy.optimize</code> (root, minimize), <code>scipy.interpolate</code>.</li>
+  <li><strong>Matplotlib minimum:</strong> line plots with labels/legend/log axes — every numerical kata ends with a convergence plot; make that reflexive.</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Weekday kata sets (45–60 min each)</span></h2>
+<h3>Set 1 — language reps (Weeks 1–2)</h3>
+<ol>
+  <li>FizzBuzz variants; reverse words in a sentence; count word frequencies in a text file (dict practice).</li>
+  <li>Parse a CSV of node coordinates (id,x,y,z) into a dict; find the two closest nodes (brute force).</li>
+  <li>Implement <code>Vector3</code> class: +, −, dot, cross, norm, with __repr__ and tests by assert.</li>
+  <li>Read a fake solver log; extract iteration numbers and residuals via string methods (then redo with the <code>re</code> module); plot residual history.</li>
+  <li>Dict/list comprehension drills: filter elements by quality metric, invert a connectivity dict (node→elements from element→nodes).</li>
+</ol>
+<h3>Set 2 — NumPy reps (Weeks 3–4)</h3>
+<ol>
+  <li>Build K for a 1D spring chain with loops; rebuild fully vectorized; compare timings (timeit).</li>
+  <li>Von Mises from a (n,6) stress array, vectorized; find max location with argmax.</li>
+  <li>Broadcasting drills: distance matrix between two point sets without loops; normalize rows.</li>
+  <li>CSR by hand: store a small sparse matrix as data/indices/indptr; write mat-vec; verify vs dense.</li>
+  <li>Polynomial fit of fake fatigue data with lstsq; plot with scatter + fit line; compute R².</li>
+</ol>
+<h3>Set 3 — numerical methods reps (Weeks 3–7, mirrors MOD-02 code-its)</h3>
+<ol>
+  <li>Bisection, Newton, secant on x³−2x−5 with error tables; quadratic-vs-linear convergence plot.</li>
+  <li>Gauss quadrature (1/2/3-pt) of eˣ; order verification. Lagrange interpolation; Runge demo.</li>
+  <li>CG solver from scratch on 1D Laplacian; residual plot with/without Jacobi preconditioning.</li>
+  <li>SDOF oscillator: forward Euler / backward Euler / Newmark; energy-drift comparison plot.</li>
+  <li>Finite-difference gradient checker utility (you'll reuse it forever; see MOD-02 expert Q).</li>
+</ol>
+<h3>Set 4 — FEM &amp; geometry builds (weekend artifacts, Weeks 5–9)</h3>
+<ol>
+  <li><strong>1D bar FEM</strong> (Week 5 flagship): linear elements, assembly, essential BC by elimination, vs exact solution, convergence plot showing O(h²) displacement error. ~120 lines. This single file answers "have you ever implemented FEM?" with yes.</li>
+  <li><strong>2D Poisson on triangles</strong> (Week 6 flagship): read a simple node/element file, CST stiffness via the analytic B-matrix, assemble sparse, Dirichlet BCs, contour plot. ~200 lines. The most interview-valuable artifact in this portal.</li>
+  <li><strong>de Casteljau + Cox–de Boor</strong> (Week 8): evaluate/plot Bézier and B-spline curves; plot basis functions for a given knot vector; knot-insertion bonus.</li>
+  <li><strong>Convex hull (monotone chain) + point-in-polygon</strong> (Week 9); orientation predicate as a shared utility.</li>
+  <li><strong>Closest point on segment / triangle; brute-force closest-triangle query</strong> (Week 9–10); optional mini-BVH if ahead of schedule.</li>
+</ol>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Interview-format coding drills (Weeks 10–12)</span></h2>
+<ul>
+  <li>Re-do five katas cold with a 30-minute timer while narrating aloud. Typical R3 problems at your level: parse-and-aggregate a results file; implement Newton/bisection; assemble a small stiffness matrix; point-in-triangle; "find duplicate nodes within tolerance" (hash on rounded coordinates — discuss the tolerance subtlety: it links to <a href="mod-geometry.html">MOD-05 §6</a>!).</li>
+  <li>Practice the <strong>protocol</strong>: restate the problem → tiny example by hand → outline approach + complexity → code → test on the example → state edge cases. Interviewers grade the protocol as much as the code.</li>
+  <li>Honest line for the inevitable question: "I've historically used AI assistants to accelerate scripting at work; for the last three months I've deliberately practiced unassisted — here's my kata repo." Truthful, and it converts a weakness into evidence of discipline.</li>
+</ul>
+
+<h2 id="s6"><span class="secno">§6</span><span class="sec-title">Reference card: traps interviewers actually use</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl b">BASIC</span>What's wrong with <code>def f(x, history=[]):</code>?</summary><div class="qa-body">Default arguments are evaluated once at function definition — the same list is shared across calls, so history accumulates between unrelated calls. Fix: default to None, create inside: <code>history = [] if history is None else history</code>. Mention you know it as the "mutable default trap."</div></details>
+<details class="qa"><summary><span class="lvl b">BASIC</span><code>a = [[0]*3]*3; a[0][0]=1</code> — what does a look like?</summary><div class="qa-body">All three rows show 1 in column 0: the outer *3 copied <em>references</em> to one inner list. Correct construction: <code>[[0]*3 for _ in range(3)]</code> (the inner *3 is fine — ints are immutable). This is the aliasing/shallow-copy concept in one line; expect a variant of it.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Why is <code>np.linalg.solve(A,b)</code> preferred over <code>np.linalg.inv(A) @ b</code>?</summary><div class="qa-body">solve factorizes (LU/Cholesky) and back-substitutes: ~n³/3 flops, backward stable. Explicit inverse costs ~3× more, loses accuracy (especially ill-conditioned A), and destroys sparsity if A were sparse. Inverses are for when you genuinely need the matrix (rare). Bonus: for many right-hand sides, factor once (scipy.linalg.lu_factor / cho_factor) and reuse — the multiple-load-case pattern from <a href="mod-numerical.html">MOD-02 §5</a>.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>A slice of a NumPy array was modified and the original changed. Explain.</summary><div class="qa-body">Basic slicing returns a <em>view</em> — same memory, different strides — so writes propagate. Fancy indexing and boolean masking return copies. Check with <code>arr.base</code>; use <code>.copy()</code> when independence is required. Engineering war story to offer: a "backup" of a displacement vector taken by slicing that silently mutated — the kind of bug unit tests catch (<a href="mod-vv.html">MOD-11</a>).</div></details>
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Your vectorized NumPy code is still slow on a 10M-row array. Next steps?</summary><div class="qa-body">Profile first (cProfile / line_profiler) — guesses lie. Then: check dtype (float64 vs float32 halves bandwidth), avoid temporaries (in-place ops, np.einsum or operator chaining awareness), exploit sparsity (scipy.sparse if mostly zeros), algorithmic change (the real wins: e.g., spatial hashing instead of all-pairs distances — O(n) vs O(n²)), then numba/Cython for the hot loop, then parallelism. The interviewer is checking you reach for algorithms before exotic tooling.</div></details>
+
+<h2 id="links"><span class="secno">§7</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Pairs with: <a href="mod-cs.html">CS basics</a> (complexity, Git), all code-it tasks in <a href="mod-numerical.html">MOD-02</a>, flagship builds feeding <a href="mod-fea-core.html">MOD-03</a> and <a href="mod-geometry.html">MOD-05</a>.</li>
+  <li>Resources: the official Python tutorial (docs.python.org); NumPy "absolute beginner" + broadcasting docs; <em>Python for Data Analysis</em> (McKinney) ch. 4; Project Euler / Exercism for extra reps. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

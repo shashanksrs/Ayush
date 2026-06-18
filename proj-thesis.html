@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M.Tech Thesis: Phase-Field UMAT — Project Deep-Dive</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">PROJECT<b>PRJ-05</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — crown jewel, handle with care</b></div>
+    <div class="tb-cell">ASSET<b>Phase-field hydrogen blistering, ABAQUS UMAT</b></div>
+    <div class="tb-cell">RISK<b>Invites expert-level grilling — prepare depth limits</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Project deep-dive</span>
+    <h1>M.Tech thesis: phase-field fracture UMAT</h1>
+    <p>Your single strongest computational credential: you implemented a coupled multiphysics fracture model inside a commercial solver. It's also the project most likely to attract a true expert's follow-ups. The strategy: shine to your real depth, then state the boundary honestly and confidently.</p>
+  </div>
+</div>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="story"><span class="secno">§1</span><span class="sec-title">The 90-second version</span></h2>
+<blockquote>"My thesis modeled hydrogen-induced blistering using a phase-field fracture approach implemented as an ABAQUS UMAT. Hydrogen transport concentrates at traps and builds internal pressure; the phase-field damage variable regularizes the crack over a length scale ℓ, so blister nucleation and growth emerge from energy minimization instead of pre-meshed cracks. I implemented the constitutive update — stress degradation through the damage function, the damage driving force with the irreversibility constraint, and the algorithmic tangent — and handled the coupling between the diffusion-driven loading and the mechanical/damage solve. I verified the implementation against known phase-field benchmarks and grounded the broader transport framework in volume-averaging theory validated against literature within half a percent."</blockquote>
+<p>Calibrate the claims to what you actually did — the script above is a frame; trim any clause you can't defend for three follow-up levels.</p>
+
+<h2 id="anatomy"><span class="secno">§2</span><span class="sec-title">Technical anatomy — the depth you must hold</span></h2>
+<ul>
+  <li><strong>Phase-field fracture core (AT2-type):</strong> energy Π = ∫ g(d)ψ⁺(ε) dΩ + G_c ∫ (d²/2ℓ + ℓ|∇d|²/2) dΩ; degradation g(d)=(1−d)²; minimization over u and d; ℓ regularizes a sharp crack (Γ-convergence claim: as ℓ→0 the functional approaches Griffith). Know: why split ψ⁺ (no crack growth in compression — tension/compression split, e.g., spectral or volumetric–deviatoric), <strong>irreversibility</strong> (history field H = max over time of ψ⁺, or bounds on ḋ), and the h ≪ ℓ meshing demand (≈5+ elements across ℓ) that makes phase-field expensive (<a href="mod-fea-advanced.html">MOD-04 §5</a>).</li>
+  <li><strong>Solution scheme:</strong> staggered (alternate u-solve and d-solve — robust, possibly slow/step-size sensitive) vs monolithic (coupled Newton — fast when it converges, tangent indefiniteness issues). State which you used, why, and one symptom you observed — authenticity lives in symptoms.</li>
+  <li><strong>UMAT mechanics:</strong> what ABAQUS hands you (strain increment, state variables) and demands back (stress, DDSDDE = algorithmic tangent, updated SDVs); how the damage/history variable lived in SDVs; how you verified DDSDDE (finite-difference tangent check — your standard ritual, <a href="mod-vv.html">MOD-11 §3</a>); convergence behavior when the tangent is approximated.</li>
+  <li><strong>Hydrogen physics layer:</strong> transport (diffusion with trapping — Oriani-type local equilibrium at awareness level), pressure buildup in cavities driving the mechanical load, coupling direction(s) implemented. Plus your volume-averaging foundation (Whitaker; closure problems; &lt;0.5% validation vs Lasseux et al.) — deliver via <a href="mod-modeling.html">MOD-07 expert Q</a>.</li>
+</ul>
+
+<h2 id="follow"><span class="secno">§3</span><span class="sec-title">Expert follow-ups &amp; your depth-limit scripts</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl a">Q</span>"Why phase-field instead of cohesive zones or XFEM for blistering?"</summary><div class="qa-body">Blistering is a <em>nucleation + growth + coalescence</em> problem with no a-priori crack path — phase-field's core strength: cracks emerge from the energy functional anywhere the driving force concentrates, no interface elements to pre-place (cohesive zones need known paths/interfaces) and no tip-tracking machinery (XFEM's 3D burden). Costs admitted in the same breath: mesh resolution h≪ℓ, ℓ-dependent effective strength, compute expense. That tradeoff triangle, delivered both directions, is the senior answer (full comparison: <a href="mod-fea-advanced.html">MOD-04 advanced Q</a>).</div></details>
+<details class="qa"><summary><span class="lvl a">Q</span>"What does the length scale ℓ mean physically, and how did you choose it?"</summary><div class="qa-body">Two legitimate readings — give both: (1) purely numerical regularization: ℓ→0 recovers Griffith (Γ-convergence), choose ℓ small vs structural dimensions and resolve it with the mesh; (2) material parameter: in AT2-type models ℓ links to a finite strength σ_c ~ √(G_c E/ℓ), so ℓ can be calibrated to measured strength. State which stance your thesis took, the value used relative to specimen size, and that you checked sensitivity of results to ℓ (if you did — if not, say "with more time, an ℓ-sensitivity study is the first robustness check I'd add": honest and self-aware beats bluffing).</div></details>
+<details class="qa"><summary><span class="lvl x">Q</span>"Is your formulation thermodynamically consistent? Show me the dissipation inequality."</summary><div class="qa-body">This is the depth-boundary question. Hold what you can: the free energy ψ(ε,d) with degradation, damage evolution from a variational/maximum-dissipation structure, irreversibility ḋ≥0 ensuring non-negative dissipation D = −∂ψ/∂d · ḋ ≥ 0 since the driving force is non-negative with the history-field construction. Then, if pushed past your real depth, deploy the boundary script: <em>"I implemented and verified the established AT2 framework rather than deriving new thermodynamics — I can walk through the energy functional and why irreversibility guarantees non-negative dissipation, but a from-scratch Coleman–Noll derivation is beyond what my thesis required; it's exactly the kind of depth I'd enjoy building in this role."</em> Confidence + boundary + appetite: the only winning combination against a true expert.</div></details>
+<details class="qa"><summary><span class="lvl x">Q</span>"Your staggered scheme: how do you know it converged to the coupled solution?"</summary><div class="qa-body">Honest mechanics: a single staggered pass per increment is NOT the monolithic solution — it's robust but can lag the equilibrium path, with results sensitive to increment size. Defensible answers, pick what's true for you: (1) iterated the stagger to a coupled residual tolerance per increment; (2) demonstrated increment-size convergence (halving steps changed results below tolerance) — a verification argument; (3) benchmarked against published single-edge-notch phase-field curves. If your thesis did only (2)/(3): say so plainly — "one-pass staggered with demonstrated step-size convergence and benchmark agreement" is a respectable, common practice, and naming its limitation yourself disarms the question.</div></details>
+
+<h2 id="ownership"><span class="secno">§4</span><span class="sec-title">Ownership checks &amp; framing</span></h2>
+<ul>
+  <li>Have ready: lines-of-code order of magnitude, number of SDVs, the benchmark problem(s) reproduced, one bug that cost you a week and how you found it (the most authenticating story you own), runtime scale of your largest model.</li>
+  <li>Don't oversell: "implemented and verified an established formulation, coupled it to the hydrogen problem, validated the transport framework against literature" — that's already top-decile for an M.Tech; inflation invites destruction.</li>
+</ul>
+<div class="saydont"><div class="say"><b>SAY</b>"The hardest part was the algorithmic tangent — and my finite-difference tangent checker is a habit I've kept ever since."</div><div class="dont"><b>DON'T</b>Claim novelty in the formulation, or let "phase-field" appear on your CV without being ready for ℓ, irreversibility, splits, and staggered-vs-monolithic — this page IS that readiness.</div></div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

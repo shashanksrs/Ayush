@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Computational Geometry — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-05 · from MOD-05</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~14–16 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Computational geometry — deep dive</h1>
+    <p>How CAD geometry is represented, evaluated, and made robust: Bézier/B-spline/NURBS curves and surfaces, exact predicates, intersections, spatial data structures, and the CAD-to-mesh bridge. This is the math behind your blade–endwall mesh-transition pipeline (NURBS/B-spline surface construction) and central to GUI/geometry-engine roles. Study only this for geometry depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>Geometry rewards implementation: after each Part, code the algorithm (de Casteljau, Cox–de Boor, an AABB test) in a few lines — it's the fastest way to truly own it and exactly the kind of kata that proves your hands-on ability. Parts 3–6 (the spline stack) are the technical core; Parts 2 and 9 (robustness, CAD cleanup) are where real engineering pain lives.</p></div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">How geometry is represented</span></h2>
+<p>Three fundamentally different ways to describe a shape, each with a home domain. Knowing which representation a tool uses explains its strengths and failure modes.</p>
+
+<h3>1.1 The three representations</h3>
+<table>
+  <tr><th>Type</th><th>Form</th><th>Strength</th><th>Weakness</th></tr>
+  <tr><td>Explicit</td><td>y = f(x)</td><td>trivial to evaluate/plot</td><td>can't represent vertical/multivalued (circles)</td></tr>
+  <tr><td>Implicit</td><td>f(x,y)=0 (e.g. x²+y²−r²=0)</td><td>easy inside/outside test (sign of f); booleans</td><td>hard to generate points on the surface; meshing needs marching</td></tr>
+  <tr><td>Parametric</td><td>x = C(u), surface S(u,v)</td><td>easy to generate points, tangents; arbitrary topology</td><td>inside/outside and intersection are harder</td></tr>
+</table>
+<div class="keyres">CAD uses <strong>parametric</strong> curves/surfaces (Bézier/B-spline/NURBS) because you can sweep u to generate points, derivatives, and tessellations directly, and represent free-form shapes. Implicit forms (level sets, signed-distance fields) shine for inside/outside queries and booleans. Mature kernels mix both.</div>
+
+<h3>1.2 Solid modeling: B-rep vs CSG</h3>
+<ul>
+  <li><strong>Boundary representation (B-rep):</strong> a solid is its boundary — a stitched set of trimmed faces, edges, vertices, with topology (which face meets which). What commercial CAD kernels (Parasolid, ACIS, OpenCASCADE) use. Powerful but the topology bookkeeping and tolerances are where bugs live.</li>
+  <li><strong>Constructive solid geometry (CSG):</strong> a tree of boolean operations (union/intersect/subtract) on primitives. Conceptually clean, exact, but limited for free-form shapes; often the user-facing history while B-rep is the evaluated model.</li>
+</ul>
+
+<h3>1.3 Why this matters for analysis</h3>
+<p>Your FE mesher consumes B-rep geometry: it must understand faces, edges, and the tolerances stitching them. Most "the mesh failed" problems are really geometry problems — gaps between faces, slivers, tiny edges — covered in Part 9. Understanding the representation is the prerequisite for diagnosing them.</p>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>Why is a circle awkward as an explicit function but natural as parametric and implicit, and what does NURBS add?</summary><div class="qa-body">Explicit y=f(x) is single-valued, so a full circle needs two branches (y=±√(r²−x²)) and has infinite slope at the sides — awkward and numerically poor near the vertical tangents. Parametric (x=r cos u, y=r sin u) traces the whole circle smoothly with one parameter and gives clean tangents everywhere. Implicit (x²+y²−r²=0) gives a trivial inside/outside test (sign of the left side) and easy booleans, but generating points on it requires solving. What NURBS add: an <em>exact</em> rational parametric circle (a quadratic NURBS with specific weights at the corners), so a single representation gives both exact geometry and easy point/derivative generation — which is precisely why CAD standardized on NURBS (exact conics + free-form in one framework). This is a clean way to motivate the whole spline stack.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Robustness &amp; exact geometric predicates</span></h2>
+<p>Geometry code that ignores floating point fails catastrophically — not with a wrong number, but with contradictory decisions that crash algorithms. This is the part practitioners underestimate.</p>
+
+<h3>2.1 The core predicates</h3>
+<p>Most geometry algorithms reduce to sign decisions, not coordinates:</p>
+<ul>
+  <li><strong>Orientation:</strong> is point C left of, right of, or on the line AB? = sign of a 2×2/3×3 determinant.</li>
+  <li><strong>In-circle:</strong> is point D inside the circle through A,B,C? = sign of a 4×4 determinant (drives Delaunay, meshing deep dive).</li>
+</ul>
+
+<h3>2.2 Why naive floating point breaks</h3>
+<div class="warn"><b>THE ROBUSTNESS TRAP</b>Computed with rounding, the orientation determinant can return "left" for one query and "right" for the geometrically identical reversed query — a logical contradiction. Algorithms that assume consistent predicates (convex hull, Delaunay, boolean intersection) then loop forever, crash, or produce non-manifold garbage. The error isn't inaccuracy; it's <em>inconsistency</em>.</div>
+
+<h3>2.3 The cures</h3>
+<ul>
+  <li><strong>Exact predicates</strong> (Shewchuk): evaluate the determinant sign exactly using adaptive extended precision — fast in the common case, exact when it matters. The standard robust foundation.</li>
+  <li><strong>Tolerances done right:</strong> a single global ε is naive; robust kernels use relative/adaptive tolerances and "snapping" with care. Tolerance choices ripple through the whole model.</li>
+  <li><strong>Symbolic perturbation</strong> (Simulation of Simplicity): consistently break ties so no point is ever exactly "on."</li>
+</ul>
+
+<h3>2.4 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>A convex-hull routine occasionally crashes or returns a non-convex polygon on certain inputs. What's the likely root cause and the fix?</summary><div class="qa-body">The likely cause is non-robust orientation predicates: computed in plain floating point, the "is C left of AB?" sign is wrong or inconsistent for nearly-collinear or coincident points, so the hull algorithm makes contradictory turn decisions — producing a non-convex result or an infinite loop/crash (e.g. it keeps adding and removing the same vertex). It's not a logic bug in the hull algorithm per se; it's the geometric primitive returning inconsistent answers. Fixes: (1) use <strong>exact/adaptive-precision orientation predicates</strong> (Shewchuk) so the sign is always correct and consistent; (2) handle degeneracies explicitly (collinear points, duplicates) or apply symbolic perturbation (Simulation of Simplicity) to break ties consistently; (3) pre-clean input (merge near-duplicate points within a principled tolerance). The general lesson — geometric robustness is about consistent <em>sign</em> decisions, not just accurate coordinates — is exactly the depth interviewers for geometry-engine roles look for.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Bézier curves &amp; de Casteljau</span></h2>
+<p>Bézier curves are the atom of the spline stack. Master de Casteljau and the convex-hull property; everything else builds on them.</p>
+
+<h3>3.1 Definition</h3>
+<div class="keyres def">A degree-n Bézier curve is C(u) = Σ_{i=0}^{n} B_{i,n}(u) P_i, u∈[0,1], where P_i are control points and B_{i,n}(u) = C(n,i) uⁱ(1−u)^{n−i} are the <strong>Bernstein polynomials</strong>. The curve interpolates the first and last control points and is tangent to the control polygon at the ends.</div>
+
+<h3>3.2 Key properties (state these fluently)</h3>
+<ul>
+  <li><strong>Convex hull:</strong> the curve lies entirely within the convex hull of its control points (Bernstein basis is non-negative and sums to 1 — a partition of unity, echoing FE shape functions).</li>
+  <li><strong>Endpoint interpolation &amp; tangency:</strong> C(0)=P₀, C(1)=Pₙ; end tangents along P₀P₁ and P_{n−1}Pₙ.</li>
+  <li><strong>Variation diminishing:</strong> the curve wiggles no more than its control polygon — no spurious oscillation.</li>
+  <li><strong>Affine invariance:</strong> transform the curve by transforming the control points.</li>
+</ul>
+
+<h3>3.3 de Casteljau's algorithm</h3>
+<p>Evaluate C(u) by repeated linear interpolation — numerically stable and geometrically meaningful:</p>
+<ol class="deriv">
+  <li>Start with the control points P_i⁰ = P_i.</li>
+  <li>Lerp adjacent points at parameter u: P_i^{r} = (1−u)P_i^{r−1} + u P_{i+1}^{r−1}.</li>
+  <li>Repeat for r=1..n; the single remaining point P₀ⁿ is C(u).</li>
+  <li>Bonus: the intermediate points also <em>subdivide</em> the curve into two Bézier pieces at u — the basis for adaptive tessellation and intersection (Part 7).</li>
+</ol>
+<div class="wex"><div class="wex-h">Worked example — quadratic de Casteljau</div>
+<p>Three control points P₀,P₁,P₂ at u=0.5: first level Q₀=½(P₀+P₁), Q₁=½(P₁+P₂); second level R₀=½(Q₀+Q₁) = ¼P₀+½P₁+¼P₂ = C(0.5). Note the weights ¼,½,¼ are exactly the Bernstein values B_{i,2}(0.5) — de Casteljau evaluates the Bernstein combination by nested lerps, which is why it's stable (only convex combinations, no large-coefficient cancellation).</p></div>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Why is de Casteljau preferred over directly evaluating the Bernstein polynomial sum, and what does its subdivision property give you?</summary><div class="qa-body">de Casteljau uses only repeated convex combinations (1−u and u, both in [0,1]), so every intermediate value lies in the convex hull of the inputs — no catastrophic cancellation and excellent numerical stability. Direct evaluation of Σ C(n,i)uⁱ(1−u)^{n−i}P_i involves binomial coefficients that grow large and powers that can underflow/overflow, with cancellation between big terms — less stable, especially at high degree. Subdivision bonus: the intermediate points produced at parameter u are themselves the control points of the two Bézier sub-curves split at u. This enables: adaptive tessellation (subdivide until each piece is flat enough to draw as a line — flatness test on the control polygon), robust curve–curve intersection (recursively subdivide and reject pairs whose convex hulls don't overlap), and clipping. So one stable algorithm gives you evaluation, splitting, tessellation, and intersection — a great point to make.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">B-splines — knots, basis &amp; local control</span></h2>
+<p>A single Bézier curve of high degree is unwieldy and globally coupled. B-splines stitch low-degree pieces with controlled continuity and <em>local</em> control — the CAD workhorse.</p>
+
+<h3>4.1 The knot vector</h3>
+<div class="keyres def">A B-spline of degree p is defined by control points and a non-decreasing <strong>knot vector</strong> U = {u₀ ≤ u₁ ≤ … ≤ u_m}. Knots partition the parameter domain into spans; the curve is a polynomial of degree p on each span and joins with C^{p−k} continuity at a knot of multiplicity k. Repeating a knot reduces continuity there (multiplicity p forces an interpolated, possibly sharp, point).</div>
+
+<h3>4.2 The basis functions (Cox–de Boor recursion)</h3>
+<p>The B-spline basis N_{i,p}(u) is built recursively:</p>
+<div class="formula">N_{i,0}(u) = 1 if u_i ≤ u &lt; u_{i+1} else 0; &nbsp; N_{i,p}(u) = (u−u_i)/(u_{i+p}−u_i)·N_{i,p−1}(u) + (u_{i+p+1}−u)/(u_{i+p+1}−u_{i+1})·N_{i+1,p−1}(u)</div>
+<p>Properties: <strong>local support</strong> (N_{i,p} is nonzero only on [u_i, u_{i+p+1}], so moving one control point changes only a local span — unlike Bézier's global influence), <strong>partition of unity</strong> (ΣN_{i,p}=1 → convex hull), and non-negativity.</p>
+
+<h3>4.3 de Boor's algorithm</h3>
+<p>Evaluate a B-spline by a knot-aware generalization of de Casteljau: on the span containing u, blend the relevant p+1 control points by repeated lerps with knot-derived ratios. Same stability and subdivision benefits, localized to the active span.</p>
+
+<h3>4.4 Why local control is the killer feature</h3>
+<p>Editing a free-form surface, a designer drags one control point and expects only a local bump — B-spline local support delivers exactly that, whereas a single Bézier patch would deform globally. This locality is also why B-splines are efficient to evaluate and store. It's the property that made free-form CAD usable.</p>
+
+<h3>4.5 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>What does increasing a knot's multiplicity do, and how do you make a B-spline pass exactly through (interpolate) a specific point with a sharp corner?</summary><div class="qa-body">A knot of multiplicity k reduces the continuity at that parameter to C^{p−k} (from the normal C^{p−1} at a simple knot). Increasing multiplicity therefore progressively lowers smoothness there: at multiplicity p the curve becomes only C⁰ — it interpolates a control point and can have a sharp corner (a tangent discontinuity). So to force the curve through a specific point with a kink, repeat the corresponding knot p times (and place a control point there). This is exactly how CAD represents intended sharp edges within an otherwise smooth B-spline, and how the end knots are made multiplicity p+1 (clamped knot vector) so the curve interpolates its first and last control points like a Bézier. Understanding the knot-multiplicity ↔ continuity relationship is core B-spline literacy and directly relevant to constructing transition surfaces cleanly.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">NURBS — rational B-splines</span></h2>
+<p>NURBS add weights to B-splines, gaining exact conics and projective invariance — the universal CAD curve/surface standard.</p>
+
+<h3>5.1 Definition</h3>
+<div class="keyres def">A NURBS curve is C(u) = [Σ N_{i,p}(u) w_i P_i] / [Σ N_{i,p}(u) w_i] — a weighted (rational) B-spline. The weights w_i pull the curve toward (high w) or away from (low w) each control point. Equivalently, a NURBS in d-space is the projection of a non-rational B-spline in (d+1)-space (homogeneous coordinates).</div>
+
+<h3>5.2 What weights buy</h3>
+<ul>
+  <li><strong>Exact conics:</strong> circles, ellipses, parabolas, hyperbolas are representable <em>exactly</em> (a circle = quadratic NURBS with specific corner weights), which plain polynomial B-splines cannot do.</li>
+  <li><strong>Projective/perspective invariance</strong> in addition to affine.</li>
+  <li>Unified representation: one NURBS framework covers exact analytic shapes <em>and</em> free-form surfaces — why every kernel uses it.</li>
+</ul>
+
+<h3>5.3 Knot insertion (the fundamental editing operation)</h3>
+<p>Insert a new knot without changing the curve: the affected control points are replaced by blended ones (de Boor-style lerps with knot ratios), adding a control point and a span for finer local editing. Knot insertion underlies refinement, subdivision, and converting between representations. It's the rational analog of Bézier subdivision (Part 3).</p>
+
+<h3>5.4 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>"NURBS can represent any shape." Pin down precisely what's true and false.</summary><div class="qa-body">True: NURBS exactly represent all conic sections (circles, ellipses, parabolas, hyperbolas) and their swept/tensor-product surfaces (cylinders, spheres, tori), <em>and</em> approximate arbitrary free-form curves/surfaces to any tolerance — a uniquely broad single framework, which is why CAD standardized on them. False/over-claimed: (1) NURBS surfaces are <strong>tensor-product</strong> (rectangular topology in u,v), so genuinely arbitrary topology (a sphere with no poles, branching surfaces) needs <em>trimming</em> or alternatives like T-splines/subdivision surfaces — the basis itself doesn't give free topology. (2) Some surfaces (true minimal surfaces, certain exact blends/fillets) are only <em>approximated</em>, not exact. (3) The real complexity of CAD models lives in <em>trimming</em> and topology/tolerances, not the NURBS basis. Precise statement: "NURBS exactly represent conics and their tensor products and approximate free-form shapes to tolerance; arbitrary topology is handled by trimming, not the basis." That nuance signals genuine expertise.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Surfaces, trimming &amp; continuity</span></h2>
+<p>Surfaces extend the curve machinery to two parameters, with trimming and continuity as the practical complications.</p>
+
+<h3>6.1 Tensor-product surfaces</h3>
+<div class="formula">S(u,v) = Σ_i Σ_j N_{i,p}(u) N_{j,q}(v) P_{i,j} (× weights for NURBS)</div>
+<p>A grid of control points P_{i,j} and basis functions in each direction. Evaluation, derivatives, and de Boor all extend directionally. The catch: the natural domain is a rectangle in (u,v), so real (non-rectangular) faces need trimming.</p>
+
+<h3>6.2 Trimmed surfaces</h3>
+<p>A real CAD face is a base (untrimmed) surface plus <strong>trim curves</strong> in parameter space that cut away the unused region (e.g. a hole, or a non-rectangular boundary). The visible face is "the surface, inside these trim loops." Trimming is where most geometry/meshing pain originates: trim curves carry tolerances, may not exactly match neighboring faces' edges (gaps/overlaps), and meshing must respect them.</p>
+
+<h3>6.3 Continuity: geometric (G) vs parametric (C)</h3>
+<ul>
+  <li><strong>C^k (parametric):</strong> derivatives match up to order k — depends on parameterization.</li>
+  <li><strong>G^k (geometric):</strong> tangent (G¹) or curvature (G²) directions match regardless of parameter speed — what designers actually care about for smooth-looking surfaces (class-A surfacing demands G² for reflections).</li>
+  <li>C¹ ⇒ G¹, but G¹ doesn't require C¹ (the curve can be geometrically smooth while parameter speed jumps).</li>
+</ul>
+
+<h3>6.4 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Why do trimmed surfaces cause meshing problems, and what's happening at a "gap" between two faces?</summary><div class="qa-body">Trimmed surfaces are defined as a base surface restricted by trim curves living in parameter space; the 3D edge where two faces meet is computed independently on each face (each face evaluates its own trim curve and maps it to 3D). Because of finite tolerances and independent evaluation, the two faces' versions of the shared edge don't coincide exactly — leaving a sub-tolerance <strong>gap</strong> or <strong>overlap</strong> between faces. A mesher trying to create conformal elements across that edge sees either a sliver gap (no shared boundary to mesh across → free edges, leaks) or overlapping faces (ambiguous), and fails or produces non-manifold/poor elements. This is why CAD cleanup (Part 9) — stitching faces within tolerance, healing gaps, merging near-coincident edges — is a prerequisite to meshing, and why "the mesh failed" is usually a geometry-tolerance problem. Understanding the parameter-space trim origin of the gap is the precise, senior-level explanation.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Curve/surface operations — intersection, projection, tessellation</span></h2>
+<p>The operations every geometry kernel must do robustly, all built on subdivision and Newton.</p>
+
+<h3>7.1 Point inversion &amp; projection (closest point)</h3>
+<p>Given a point Q, find the parameter u (or u,v) where C(u) is closest — solve (C(u)−Q)·C′(u)=0 (the foot-of-perpendicular condition) by Newton, seeded by a coarse sampling. Used for snapping, measuring, and contact. Newton's local convergence (numerical deep dive) and a good initial guess from tessellation are the practical keys.</p>
+
+<h3>7.2 Intersection</h3>
+<ul>
+  <li><strong>Subdivision/clipping:</strong> recursively subdivide both curves (Bézier subdivision, Part 3); discard pairs whose convex hulls (bounding boxes) don't overlap; recurse until flat, then intersect line segments. Robust and the standard approach.</li>
+  <li><strong>Newton refinement:</strong> polish a found intersection to high precision by solving C₁(u)=C₂(v).</li>
+  <li>Surface–surface intersection (SSI) yields curves, not points — much harder, marching + tolerance-laden; a known hard problem in kernels.</li>
+</ul>
+
+<h3>7.3 Tessellation (faceting)</h3>
+<p>Convert smooth geometry to triangles/polylines for display and (coarsely) meshing: adaptively subdivide until the chord/sag error (distance from facet to true surface) is below tolerance δ. From the meshing deep dive, the sizing relation h ≈ √(8rδ) ties facet size to local radius r — tight curvature needs fine facets.</p>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Design a robust curve–curve intersection routine from scratch. Reason through it.</summary><div class="qa-body">Two-phase, subdivision + Newton. <strong>Broad phase:</strong> bound each curve by the convex hull (or AABB) of its control points; if the hulls don't overlap, there's no intersection — reject immediately (cheap). <strong>Narrow phase:</strong> if hulls overlap and the curves aren't yet "flat enough," subdivide each (Bézier de Casteljau subdivision at u=0.5, Part 3) into halves and recurse on overlapping hull pairs — this quadtree-like pruning isolates candidate intersection regions. Once both pieces are nearly linear (flatness test on the control polygon), intersect them as line segments to get an approximate (u,v). <strong>Refine:</strong> Newton-polish by solving C₁(u)−C₂(v)=0 (2 equations, 2 unknowns) from that seed for high precision. Handle edge cases: overlapping/coincident curves (degenerate — detect and report a curve, not a point), tangential intersections (Newton converges slowly — fall back to tighter subdivision), and endpoints. Robustness comes from convex-hull rejection + subdivision (no missed roots) plus exact/careful tolerance handling. Saying "I'd use a kernel's intersection in production but I understand it as subdivision-prune-then-Newton" shows both depth and judgment.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Spatial data structures</span></h2>
+<p>Geometry queries over millions of primitives need acceleration structures — the difference between O(n²) and O(n log n).</p>
+
+<h3>8.1 The structures</h3>
+<table>
+  <tr><th>Structure</th><th>Idea</th><th>Best for</th></tr>
+  <tr><td>Uniform grid</td><td>bucket primitives into cells</td><td>uniform density, fast neighbor queries</td></tr>
+  <tr><td>kd-tree</td><td>recursively split space on alternating axes</td><td>nearest-neighbor, point queries</td></tr>
+  <tr><td>Octree (3D)/quadtree (2D)</td><td>recursively split cells into 8/4</td><td>adaptive density, spatial hashing, meshing</td></tr>
+  <tr><td>BVH (AABB tree)</td><td>hierarchy of bounding boxes around objects</td><td>collision/intersection broad phase, ray casting</td></tr>
+</table>
+
+<h3>8.2 Broad phase vs narrow phase</h3>
+<div class="keyres">Collision/intersection detection is two-phase: a <strong>broad phase</strong> uses a spatial structure (BVH/grid) to cheaply reject pairs that can't possibly touch (O(n log n)), then a <strong>narrow phase</strong> does the exact, expensive test only on surviving candidate pairs. This is how interference checking, contact search (FEA-advanced deep dive), and ray tracing stay tractable.</div>
+
+<h3>8.3 Nearest-neighbor &amp; range queries</h3>
+<p>kd-trees answer "closest point to Q" and "all points within r" in ~O(log n) average by pruning subtrees whose bounding region is farther than the current best. Ubiquitous in meshing (point location), registration, and post-processing (probing fields).</p>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>You must check whether any of 100,000 CAD bodies interfere. A naive all-pairs test is too slow. Design the algorithm.</summary><div class="qa-body">Naive all-pairs is O(n²) = 10¹⁰ tests — infeasible. Use two-phase detection. <strong>Broad phase:</strong> compute an axis-aligned bounding box (AABB) per body and build a BVH (AABB tree) or use a uniform grid/sweep-and-prune; query it to find only the pairs whose bounding boxes overlap — O(n log n), reducing 10¹⁰ to typically O(n) candidate pairs. <strong>Narrow phase:</strong> for each surviving pair, do the exact interference test — first a cheap triangulated-proxy triangle–triangle overlap, then, if needed, precise B-rep surface–surface intersection. <strong>Key subtlety</strong> to raise: boundary overlap ≠ volume interference — one body fully inside another has no surface intersection, so add a point-in-solid test (ray casting / winding number) on a sample point of each body to catch containment. Use exact predicates for the in/out decisions (Part 2). In production I'd use the kernel's boolean/interference, but I understand it as broad-phase BVH culling + narrow-phase exact test + containment check — that structure is the answer.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">CAD-to-mesh — the geometry/meshing bridge</span></h2>
+<p>Where geometry meets analysis, and where most "meshing" failures actually are geometry problems. Directly relevant to your transition-pipeline work.</p>
+
+<h3>9.1 Why CAD geometry isn't mesh-ready</h3>
+<ul>
+  <li><strong>Gaps/overlaps</strong> between trimmed faces (Part 6) — sub-tolerance mismatches that break conformal meshing.</li>
+  <li><strong>Slivers &amp; tiny features</strong> — narrow faces, short edges, tiny fillets that force absurdly small elements (and, in explicit dynamics, tiny stable timesteps — numerical deep dive, Part 8).</li>
+  <li><strong>Over-detailed features</strong> — bolt threads, logos, tiny chamfers irrelevant to the analysis that explode element count.</li>
+</ul>
+
+<h3>9.2 Cleanup &amp; defeaturing operations</h3>
+<ul>
+  <li><strong>Stitching/healing:</strong> merge near-coincident edges/faces within tolerance to close gaps → a watertight model.</li>
+  <li><strong>Defeaturing:</strong> suppress/remove features below a size threshold (fillets, holes, logos) that don't affect the result — judgment about what's mechanically significant.</li>
+  <li><strong>Virtual topology:</strong> merge/split faces and edges <em>for meshing</em> without altering geometry — combine slivers, ignore short edges — so the mesher sees clean topology.</li>
+  <li><strong>Midsurfacing:</strong> extract shell midsurfaces from thin solids for efficient shell meshing.</li>
+</ul>
+
+<h3>9.3 The judgment</h3>
+<div class="keyres">Defeaturing is a modeling decision, not just cleanup: removing a fillet that's a stress concentration corrupts the result; removing one far from the region of interest saves cost harmlessly. The skill is knowing which features are mechanically significant — the same accuracy-hierarchy judgment as the FEA-core deep dive (Part 9). Your blade–endwall transition work lives exactly here: constructing clean transition surfaces so a structured/hybrid mesh can be built.</div>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>A model meshes with thousands of tiny elements clustered around small geometric features you don't care about. Walk through your options and their risks.</summary><div class="qa-body">The tiny features (short edges, slivers, tiny fillets/chamfers, imprinted logos) force local element size down, exploding count and (in explicit) crushing the stable timestep. Options, with risks: (1) <strong>Defeature</strong> — suppress the features in CAD. Risk: if a removed fillet/feature is a stress concentration in the region of interest, you corrupt the result; only remove features that are mechanically insignificant or far from hotspots. (2) <strong>Virtual topology</strong> — merge slivers and ignore short edges <em>for meshing only</em>, leaving geometry intact. Lower risk (geometry unchanged), and reversible; preferred when you're unsure about significance. (3) <strong>Local mesh controls</strong> — cap the small features' influence with size/growth settings, accepting some local distortion. (4) <strong>Re-tolerance/heal</strong> if the "features" are actually sliver artifacts from gaps (Part 6). Decision principle: defeature only what's insignificant to the quantity of interest; otherwise use virtual topology to clean the mesh without changing the physics. Stating the significance-judgment explicitly is what separates an analyst from a button-pusher — and it's your transition-pipeline expertise.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis &amp; the isogeometric horizon</span></h2>
+<p>Tie the spline stack together, connect to analysis, and close with where geometry and FEA are converging.</p>
+
+<h3>10.1 The representation ladder</h3>
+<div class="diagram"><pre>
+ POINTS/LINES ─► exact predicates make decisions robust (Part 2)
+       │
+ BÉZIER ─► Bernstein basis, de Casteljau, convex hull (Part 3)
+       │  add knots → local control
+ B-SPLINE ─► Cox–de Boor, local support, continuity via knots (Part 4)
+       │  add weights → exact conics
+ NURBS ─► rational, projective, the CAD standard (Part 5)
+       │  tensor product + trim
+ SURFACES ─► trimmed faces, G vs C continuity (Part 6)
+       │  operations
+ INTERSECT / PROJECT / TESSELLATE ─► subdivision + Newton (Part 7)
+       │  accelerate
+ SPATIAL STRUCTURES ─► BVH/kd/octree, broad+narrow phase (Part 8)
+       │  prepare for analysis
+ CAD-TO-MESH ─► heal, defeature, virtual topology (Part 9)
+</pre><div class="cap">FIG DD05 — THE GEOMETRY STACK FROM PREDICATES TO MESH-READY MODELS.</div></div>
+
+<h3>10.2 Isogeometric analysis (IGA) — the convergence</h3>
+<p>IGA uses the CAD NURBS basis <em>directly</em> as the FE shape functions — no mesh-conversion step, exact geometry, and higher continuity (C^{p−1} vs FEM's C⁰) giving smoother stresses. It directly links this module to FEA-core: the partition-of-unity, convex-hull, and basis ideas are shared. Knowing IGA exists and why (eliminate the CAD↔mesh gap that Part 9 is all about) is a forward-looking point that ties your geometry and FEA strengths together.</p>
+
+<h3>10.3 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Trace one idea — partition of unity — across geometry and FEA.</summary><div class="qa-body">Partition of unity (basis functions summing to 1) appears as: Bernstein polynomials summing to 1, giving Bézier curves the convex-hull property and exact constant/affine reproduction (Part 3); B-spline and NURBS bases summing to 1 (NURBS after the rational normalization), giving the same convex-hull containment and affine invariance (Parts 4–5); and FE shape functions summing to 1, which is exactly the condition to represent rigid-body translation and pass the patch test (FEA-core deep dive, Part 3; math deep dive, Part 1). The same algebraic property underwrites geometric stability (curve stays in its control hull) and FE convergence (constant fields reproduced) — and in IGA they're literally the same functions. One concept, threaded from CAD curves to FE convergence.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>Connect this module to your blade–endwall mesh-transition pipeline.</summary><div class="qa-body">The transition pipeline builds clean surfaces (NURBS/B-spline construction, Parts 4–5) to bridge a structured blade mesh to an O/H or hybrid endwall mesh. It exercises: surface representation and continuity (Part 6 — the transition surface must meet neighbors with appropriate G¹/G² smoothness to avoid mesh distortion); CAD-to-mesh cleanliness (Part 9 — gaps/slivers in the transition region would break conformal meshing, so the surfaces must be watertight and well-parameterized); curvature-based sizing for the facet/element size (Part 7, h≈√(8rδ)); and the judgment of which geometric features matter (defeaturing). Framing your pipeline as "constructing analysis-ready NURBS transition surfaces with controlled continuity so a hybrid mesh builds conformally" uses this module's vocabulary precisely and positions you as someone who works at the geometry–mesh interface — exactly what GUI/geometry-engine roles want. Be ready to state honestly which parts you built vs used a kernel for.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S3</span>Why is geometric robustness "different" from numerical accuracy, and why does it matter for a geometry-engine role?</summary><div class="qa-body">Numerical accuracy (numerical/math deep dives) is about how close a <em>computed value</em> is to the true value — bounded by conditioning and round-off. Geometric robustness is about the <em>consistency of discrete decisions</em> (is C left of AB? is D in this circle?): a tiny rounding error doesn't just make a coordinate slightly off, it can flip a sign and make the algorithm take a logically impossible branch, causing crashes, infinite loops, or non-manifold output (Part 2). You can have a perfectly "accurate" determinant value that still yields an inconsistent predicate across queries. This matters acutely for geometry-engine work because kernels must <em>never</em> produce contradictory topology — hence exact/adaptive predicates, careful tolerance design, and symbolic perturbation. Demonstrating that you understand robustness as a distinct discipline from accuracy is a strong differentiator for a geometry/GUI engine role, and pairs naturally with your FEA-side rigor.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-05</b>If you can derive de Casteljau, write the Cox–de Boor recursion, explain knot multiplicity ↔ continuity, state precisely what NURBS can and can't do, and reason out a robust intersection or interference algorithm, you have interview-grade geometry command — and the mesh-transition and robustness angles are strong differentiators. Next: <a href="deep-python.html">Python for engineering deep dive (DD-08)</a>. Quick-reference summary: <a href="mod-geometry.html">MOD-05</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

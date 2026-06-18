@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nonlinear & Advanced FEA — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-04</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — your strongest hand</b></div>
+    <div class="tb-cell">SCHEDULE<b>Week 7 (+ thesis week 11)</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~25 h</b></div>
+    <div class="tb-cell">FEEDS<b>Project pages · R2 round</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Core module</span>
+    <h1>Nonlinear &amp; advanced FEA</h1>
+    <p>You ran frictional contact, plasticity, and large submodels in production for 1.5 years and wrote a UMAT in your thesis. This module converts that practice into derivation-grade answers — it's where you can genuinely outshine textbook-only candidates.</p>
+  </div>
+</div>
+
+<a class="deepcard" href="deep-fea-advanced.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Nonlinear &amp; advanced FEA (DD-04)</b>
+  <span>10-part full treatment — geometric/material/contact nonlinearity, radial return &amp; consistent tangent, contact, arc-length, dynamics, fracture (LEFM/XFEM/phase-field). Self-contained.</span></span>
+  <span class="dd-arrow">→</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">The nonlinear solution process</span></h2>
+<ul>
+  <li>Three nonlinearity sources — recite with your own examples: <strong>material</strong> (elastic–plastic NAI interface), <strong>geometric</strong> (large rotation/stress stiffening; windmilling), <strong>boundary/contact</strong> (frictional valve seat, flange interfaces).</li>
+  <li>Residual R(u) = F_int(u) − F_ext = 0; Newton: K_T Δu = −R, u ← u + Δu, where K_T = ∂F_int/∂u is the <strong>consistent tangent</strong>. Consistent tangent ⇒ quadratic convergence; secant/initial-stiffness ⇒ slow but sometimes more robust.</li>
+  <li>Incremental loading: substeps not for the answer (path-independent elasticity) but for Newton's convergence radius — and genuinely for the answer in path-dependent plasticity/friction. Distinguish those two reasons; interviewers probe it.</li>
+  <li>Globalization: line search (scale Δu to reduce residual), adaptive incrementation (your auto-time-stepping cutbacks), continuation.</li>
+  <li><strong>Arc-length (Riks):</strong> at limit points K_T is singular and load control fails; constrain a combined load–displacement step length and traverse snap-through/snap-back. Know the sketch of the equilibrium path with a limit point — a 30-second whiteboard win.</li>
+  <li>Convergence criteria: force vs displacement vs energy norms; the danger of loose force tolerance with stiff units; why checking only displacement convergence can accept unequilibrated states.</li>
+</ul>
+<div class="diagram"><pre>
+ load P                      ___ limit point (det K_T = 0)
+   │                     ___/   \
+   │                 ___/        \  snap-through ──► arc-length follows this
+   │             ___/             \___        
+   │         ___/                     \___ ___
+   │     ___/                          
+   └────/───────────────────────────────────── displacement u
+</pre><div class="cap">FIG 4.1 — EQUILIBRIUM PATH: WHY LOAD CONTROL DIES AT LIMIT POINTS</div></div>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Computational plasticity (star topic — UMAT author)</span></h2>
+<ul>
+  <li>Ingredients: yield function f(σ, q) ≤ 0; flow rule ε̇ᵖ = λ̇ ∂g/∂σ (associative when g=f); hardening law (isotropic: yield surface grows — your monotonic analyses; kinematic: surface translates — cyclic/Bauschinger, matters for LCF); Kuhn–Tucker λ̇≥0, f≤0, λ̇f=0.</li>
+  <li><strong>Radial return (von Mises, isotropic hardening) — be able to whiteboard:</strong>
+    <ol>
+      <li>Elastic predictor: σ_trial = σₙ + C:Δε.</li>
+      <li>Check f(σ_trial): ≤0 → elastic, done.</li>
+      <li>&gt;0 → plastic corrector: return along deviatoric direction n = s_trial/‖s_trial‖; solve scalar equation for Δλ: ‖s_trial‖ − 2GΔλ − √(2/3)σ_y(α + √(2/3)Δλ) = 0 (Newton on one scalar!).</li>
+      <li>Update σ, εᵖ, α.</li>
+    </ol></li>
+  <li><strong>Consistent (algorithmic) tangent</strong> ∂Δσ/∂Δε of the discrete return-mapping — differs from the continuum tangent; using the continuum one degrades Newton to linear convergence. This distinction is a classic expert-level question and you can answer "I implemented exactly this in my UMAT" — see <a href="proj-thesis.html">thesis page</a>.</li>
+  <li>Practical talking points from your work: mesh refinement in plastic zones, convergence troubles at first yield, why elastic–perfectly-plastic sometimes refuses to converge (zero hardening ⇒ tangent issues), shakedown vs ratcheting vocabulary for cyclic assessments.</li>
+</ul>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Contact mechanics</span></h2>
+<table>
+  <tr><th>Enforcement</th><th>Idea</th><th>Pros</th><th>Cons</th></tr>
+  <tr><td>Penalty</td><td>Spring of stiffness k_n resists penetration g: p = k_n·g</td><td>Simple; no extra DOFs; K stays positive</td><td>Penetration ∝ 1/k_n; large k_n wrecks conditioning (κ!); chatter</td></tr>
+  <tr><td>Lagrange multiplier</td><td>Pressure = independent unknown enforcing g=0 exactly</td><td>No penetration; no stiffness tuning</td><td>Saddle-point (indefinite) system; extra DOFs; can chatter on status changes</td></tr>
+  <tr><td>Augmented Lagrange</td><td>Penalty + iterative multiplier updates</td><td>Near-exact with moderate k_n — the ANSYS default you used</td><td>Outer augmentation loop</td></tr>
+  <tr><td>Normal Lagrange / MPC</td><td>Exact constraint; MPC for bonded</td><td>Clean for tied interfaces</td><td>Limited to specific cases (MPC: bonded/small-sliding)</td></tr>
+</table>
+<ul>
+  <li>Kinematics: gap function, master/slave (contact/target) asymmetry, node-to-surface vs surface-to-surface (you used the latter — say why: smoother pressures, passes contact patch tests better).</li>
+  <li>Friction: Coulomb τ ≤ μp; stick–slip is a second nested inequality problem; return-mapping analogy ("friction is plasticity on the interface" — non-associative ⇒ <strong>unsymmetric tangent</strong>, linking to <a href="mod-math.html">MOD-01</a>).</li>
+  <li>Why contact convergence is hard: status changes (open/closed/stick/slip) make R non-smooth — Newton assumptions violated at every status flip; remedies: stabilization damping, smaller increments, smoothing, consistent initial contact (adjust-to-touch — you've used these).</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">Dynamics &amp; modal methods</span></h2>
+<ul>
+  <li>M ü + C u̇ + K u = f. Rayleigh damping C = αM + βK — know the bathtub curve of damping ratio vs frequency and its arbitrariness.</li>
+  <li>Modal superposition: solve the K–M eigenproblem (<a href="mod-numerical.html">Lanczos</a>), truncate, check <strong>effective mass participation</strong> (your HCF reports!); mode-acceleration / residual vectors for truncation error.</li>
+  <li>Harmonic response (your HCF forced response), response spectrum, PSD — name-check what you actually used and be able to define Q (amplification) and how damping assumptions dominated your margins.</li>
+  <li>Direct integration: Newmark/HHT implicit vs central-difference explicit (full treatment in <a href="mod-numerical.html">Numerical §8</a>).</li>
+</ul>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">FEA for fracture (bridge to FRANC3D work)</span></h2>
+<ul>
+  <li>LEFM recap: K-fields, σ ~ K/√(2πr); SIF extraction from FE: displacement correlation, virtual crack closure technique (VCCT), J-integral / interaction integrals (domain form — mesh-insensitive, the modern default; FRANC3D uses M-integral for mixed mode).</li>
+  <li>Quarter-point elements embed the √r displacement field — connect to <a href="mod-fea-core.html">isoparametric §4</a>.</li>
+  <li>Discrete crack growth (FRANC3D's remesh-and-grow) vs XFEM (enrichment, no remeshing) vs phase-field (your thesis: damage field, no explicit crack geometry) — you have hands-on experience with two of the three paradigms; this comparison is your single best "depth + breadth" answer in any fracture-adjacent interview. Rehearse it as a 2-minute set piece.</li>
+</ul>
+
+<h2 id="whiteboard"><span class="secno">§6</span><span class="sec-title">Whiteboard exercise</span></h2>
+<div class="note"><b>TASK</b>"Whiteboard one complete Newton iteration of an elastoplastic problem, showing where the material routine is called and what it must return."</div>
+<ol>
+  <li>Outer loop over load increments; inner Newton loop.</li>
+  <li>For iterate u⁽ᵏ⁾: loop elements → loop Gauss points → compute Δε from Δu → <strong>call constitutive update (return mapping)</strong> → returns (σ_{n+1}, consistent tangent C_alg, updated state vars).</li>
+  <li>Assemble F_int = ΣᵉΣ_gp Bᵀσ w detJ and K_T = ΣᵉΣ_gp Bᵀ C_alg B w detJ.</li>
+  <li>Solve K_T Δu = −(F_int − F_ext); update; check norms; converge or iterate.</li>
+  <li>Punchline: "this Gauss-point call is exactly the UMAT interface — I wrote one for coupled stress–diffusion phase-field, returning stress and the algorithmic tangent."</li>
+</ol>
+
+<h2 id="qa"><span class="secno">§7</span><span class="sec-title">Question bank (tiered)</span></h2>
+<div class="qa-tools"></div>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>What are the three sources of nonlinearity in structural FEA?</summary><div class="qa-body">Material (path-dependent constitutive response — plasticity, creep, hyperelasticity), geometric (large displacement/rotation/strain; stress stiffening; follower loads), boundary/contact (status-dependent constraints, friction). Answer with your own trifecta: NAI-interface plasticity, windmilling geometric effects, frictional flange contact — all three in one production model.</div></details>
+
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why does a nonlinear analysis need load increments even when you only want the final state?</summary><div class="qa-body">Two distinct reasons — name both: (1) Newton's convergence radius is local; stepping keeps each solve near its start. (2) Path dependence: plasticity and friction outcomes depend on load history, so the increments ARE part of the physics, not just a numerical convenience. For pure hyperelasticity only reason (1) applies; for your elastic–plastic contact work, both did.</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Penalty vs Lagrange multiplier contact — how do you choose?</summary><div class="qa-body">Penalty: robust, keeps the system definite, but allows penetration ~1/k_n and high k_n poisons conditioning — choose for explicit dynamics, rough/initial studies, or when small penetration is tolerable. Pure Lagrange: exact non-penetration but indefinite saddle-point system and chatter sensitivity — choose when penetration corrupts the quantity of interest (sealing pressure, fretting metrics). Augmented Lagrange is the production sweet spot (and ANSYS's default I used on the split-case): near-exact constraint with moderate stiffness. Close with a verification habit: "I always checked penetration magnitude against contact-zone dimensions in my reports."</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>What is the consistent tangent and why does it matter?</summary><div class="qa-body">The exact linearization of the <em>discrete</em> stress-update algorithm, ∂Δσ/∂Δε of the return mapping — not of the continuum rate equations. Using it preserves Newton's quadratic convergence; the continuum tangent gives only linear convergence (often 3–10× more iterations). It can be unsymmetric for some models. Kicker: "in my UMAT, deriving the algorithmic tangent for the coupled phase-field update was the hardest part — and the first thing I verified with a finite-difference check on the tangent."</div></details>
+
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Your contact solve oscillates between two contact states and never converges. Options?</summary><div class="qa-body">Chatter: status flips alternate each iteration because the residual is non-smooth at the transition. Ordered toolbox: smaller increments around the transition; contact stabilization damping (and report its energy to confirm it didn't change the answer); switch to augmented Lagrange / adjust penalty; geometric smoothing or initial interference resolution (adjust-to-touch); prevent rigid-body motion before contact closes (weak springs, displacement-controlled first step); as a diagnostic, run frictionless to isolate whether stick–slip or open–close is the oscillator. Speak in first person — you've fought this exact battle.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Derive radial return for perfect plasticity (von Mises).</summary><div class="qa-body">Trial: s_tr = s_n + 2GΔe (deviatoric). f_tr = ‖s_tr‖ − √(2/3)σ_y. If f_tr&gt;0: plastic flow direction n = s_tr/‖s_tr‖ (radial — hence the name; works because the von Mises surface is a hypersphere in deviatoric space and the trial deviator and return path are collinear). Δλ from enforcing f_{n+1}=0: ‖s_{n+1}‖ = ‖s_tr‖ − 2GΔλ = √(2/3)σ_y ⇒ Δλ = f_tr/(2G). Update s_{n+1} = s_tr − 2GΔλ n; pressure untouched (deviatoric flow). With isotropic hardening σ_y(α), the closure becomes one scalar Newton solve. Consistent tangent: C_alg = C − terms in n⊗n and (I_dev − n⊗n) with coefficients in Δλ — state its structure even if not every coefficient.</div></details>
+
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Compare discrete crack growth (FRANC3D), XFEM, and phase-field fracture.</summary><div class="qa-body">Discrete/remeshing (FRANC3D): explicit crack geometry, local remeshing each step, accurate SIFs via M-integral, mature for 3D non-planar growth + lifing (Paris) — costs remeshing complexity and assumes LEFM. XFEM: enrichment functions carry the discontinuity + tip field through unmodified meshes — no remeshing, good for arbitrary paths, but 3D robustness/accuracy of tip enrichment and integration of cut elements remain finicky in commercial codes. Phase-field: a damage field d(x) regularizes the crack over length ℓ; nucleation, branching, merging emerge from energy minimization with no geometry tracking — but costs extreme mesh resolution (h ≪ ℓ), an ℓ-dependent strength, and heavy compute. Your closer: "I've used FRANC3D in production for inspection intervals, and implemented phase-field myself in a UMAT — for a certification answer today I'd still pick discrete LEFM; for research into nucleation/branching, phase-field."</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>When can quasi-static analysis legitimately replace a dynamic one — defend your windmilling treatment.</summary><div class="qa-body">Criteria: loading rate slow vs structure's fundamental period (load rise time ≫ T₁, rule-of-thumb factor ~5–10); inertia forces small vs stiffness forces; no transient overshoot of interest. For windmilling: rotational speeds are low and sustained — the load is a slowly-varying rotating imbalance; treat as a series of quasi-static equilibrium states (possibly with inertia relief / rotating-frame body forces), verifying that excitation frequency sits far below relevant case modes. Honest caveat to volunteer: if engine-mount transients or blade-loss initiation matter, that's a genuinely dynamic (explicit) problem — quasi-static windmilling covers the sustained phase, not the event. Showing you know the boundary of your method's validity is the expert signal.</div></details>
+
+<details class="qa"><summary><span class="lvl x">EXPERT</span>Your Newton solve converges, but to a state with 40% energy from contact stabilization. Is the result valid?</summary><div class="qa-body">No — convergence of the iteration ≠ validity of the model. Stabilization adds artificial viscous tractions; 40% of energy through them means the equilibrium found is substantially fictitious. Protocol: ramp stabilization down to confirm the same state (if it was only needed to establish initial contact, final state should hold at ~zero stabilization); restructure step 1 to be displacement-controlled or interference-resolved so stabilization isn't load-bearing; document energy ratios in the report (good practice threshold: stabilization/strain energy ≪ 5%). This is a V&amp;V-culture question wearing a contact costume — answer it like the SAM author you are.</div></details>
+
+<h2 id="links"><span class="secno">§8</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Project ammunition: <a href="proj-splitcase.html">split-case</a> (contact/plasticity), <a href="proj-franc3d.html">H-flange</a> (fracture), <a href="proj-thesis.html">thesis</a> (UMAT/phase-field).</li>
+  <li>Books: Simo &amp; Hughes, <em>Computational Inelasticity</em> (return mapping bible — read Ch. 1–3 only); Wriggers, <em>Computational Contact Mechanics</em> (skim concepts); Crisfield Vol. 1 (nonlinear solution strategies); Bathe lectures (free). Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Python for Engineering — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-08 · from MOD-08</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical — your gap</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~20–25 h active (code it!)</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Python for engineering — deep dive</h1>
+    <p>The language, NumPy/SciPy, performance, and a build-it-yourself FEM/geometry kata set — designed to convert "basic, AI-assisted" into "I can write this unassisted in an interview." This is your single most important closing-the-gap module. Reading it is worthless; <strong>typing every snippet from scratch</strong> is the point.</p>
+  </div>
+</div>
+
+<div class="warn"><b>READ THIS FIRST — THE ONLY WAY TO USE THIS PAGE</b>Every code block here must be retyped from a blank file, run, broken, and fixed by you — no copy-paste, no AI. Maintain a dated Git repo of these katas; its commit history is your honest evidence (Part 10, and the behavioral bank). If you only read this page, you will still fail a live coding round. The whole point is unassisted fluency.</div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">Python language essentials for engineers</span></h2>
+<p>You don't need web-dev Python; you need the numerical/scientific core done fluently. Master these constructs cold.</p>
+
+<h3>1.1 The data model &amp; mutability (the #1 gotcha)</h3>
+<ul>
+  <li>Names are references to objects. Assignment binds a name; it doesn't copy.</li>
+  <li><strong>Mutable</strong> (list, dict, set, ndarray) vs <strong>immutable</strong> (int, float, str, tuple). Mutating a shared object affects all references.</li>
+  <li>Default-argument trap: <code>def f(x, acc=[])</code> reuses the <em>same</em> list across calls — use <code>acc=None; if acc is None: acc=[]</code>.</li>
+</ul>
+<div class="wex"><div class="wex-h">Snippet — references vs copies (run this, predict the output first)</div>
+<pre><code>a = [1, 2, 3]
+b = a            # same list
+b.append(4)
+print(a)         # [1, 2, 3, 4]  — surprised? that's the point
+c = a.copy()     # shallow copy
+c.append(5)
+print(a, c)      # a unchanged, c has 5</code></pre></div>
+
+<h3>1.2 The constructs you'll actually use</h3>
+<ul>
+  <li><strong>Comprehensions:</strong> <code>[f(x) for x in xs if cond(x)]</code> — readable transforms; dict/set versions too.</li>
+  <li><strong>Unpacking &amp; enumerate/zip:</strong> <code>for i, (x, y) in enumerate(zip(xs, ys)):</code></li>
+  <li><strong>Functions:</strong> default args, *args/**kwargs, returning tuples; keep them small and pure.</li>
+  <li><strong>f-strings:</strong> <code>f"node {i}: u={u:.3e}"</code> for clean formatted output.</li>
+  <li><strong>Slicing:</strong> <code>xs[start:stop:step]</code>, negative indices — carries straight into NumPy.</li>
+</ul>
+
+<h3>1.3 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>Explain why the mutable-default-argument bug happens and rewrite the function correctly.</summary><div class="qa-body">Default argument values are evaluated <em>once</em>, when the function is defined, not on each call. So <code>def add(item, lst=[])</code> creates one list object shared by every call that doesn't pass <code>lst</code>; appending to it accumulates across calls (a hidden persistent state), giving surprising results. Correct pattern: use a sentinel default and create a fresh object inside:
+<pre><code>def add(item, lst=None):
+    if lst is None:
+        lst = []
+    lst.append(item)
+    return lst</code></pre>
+This makes each call get its own list unless one is explicitly passed. It's a classic interview gotcha that tests whether you understand Python's evaluation model rather than memorized syntax — and getting it right signals real (not AI-assisted) fluency.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">NumPy — arrays, vectorization &amp; broadcasting</span></h2>
+<p>NumPy is the heart of engineering Python. The mental shift: operate on whole arrays, never element-by-element Python loops.</p>
+
+<h3>2.1 The ndarray</h3>
+<ul>
+  <li>Homogeneous typed n-dimensional array; <code>shape</code>, <code>dtype</code>, <code>ndim</code>.</li>
+  <li>Create: <code>np.zeros((n,n))</code>, <code>np.eye(n)</code>, <code>np.linspace(0,L,n)</code>, <code>np.array([...])</code>.</li>
+  <li><strong>Views vs copies:</strong> slicing returns a <em>view</em> (shares memory) — mutating it mutates the original; <code>.copy()</code> when you need independence. (Same reference discipline as Part 1, now performance-critical.)</li>
+</ul>
+
+<h3>2.2 Vectorization (the core skill)</h3>
+<div class="wex"><div class="wex-h">Snippet — loop vs vectorized (the difference that matters)</div>
+<pre><code>import numpy as np
+x = np.linspace(0, 1, 1_000_000)
+
+# SLOW — Python-level loop
+y = np.empty_like(x)
+for i in range(len(x)):
+    y[i] = x[i]**2 + 3*x[i]
+
+# FAST — vectorized, runs in C
+y = x**2 + 3*x          # ~100x faster, and clearer</code></pre>
+<p>Rule: if you're writing a <code>for</code> loop over array elements, ask whether a vectorized expression, a ufunc, or broadcasting does it.</p></div>
+
+<h3>2.3 Broadcasting</h3>
+<div class="keyres">Broadcasting lets arrays of different shapes combine without explicit loops: dimensions are aligned from the right; a dimension of size 1 stretches to match. E.g. a (n,1) column plus a (1,m) row produces an (n,m) matrix. It's how you build distance matrices, outer products, and grid evaluations cleanly.</div>
+<pre><code>a = np.arange(3).reshape(3,1)   # column (3,1)
+b = np.arange(4).reshape(1,4)   # row    (1,4)
+M = a + b                        # (3,4) by broadcasting</code></pre>
+
+<h3>2.4 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>Vectorize: given two sets of 2D points A (n×2) and B (m×2), build the n×m matrix of pairwise Euclidean distances with no Python loops.</summary><div class="qa-body">Use broadcasting to form all coordinate differences, then reduce:
+<pre><code>import numpy as np
+# A: (n,2), B: (m,2)
+diff = A[:, None, :] - B[None, :, :]   # (n,m,2) via broadcasting
+D = np.sqrt((diff**2).sum(axis=2))     # (n,m) distances</code></pre>
+<code>A[:, None, :]</code> reshapes A to (n,1,2) and <code>B[None, :, :]</code> to (1,m,2); broadcasting subtracts every A point from every B point → (n,m,2); squaring, summing over the coordinate axis, and square-rooting gives the (n,m) distance matrix. No Python loops, runs in C. (For large n,m, <code>scipy.spatial.distance.cdist</code> or a kd-tree is even better — see DD-05 Part 8 and Part 4 here.) This pairwise-broadcasting pattern is the canonical NumPy fluency test.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">NumPy linear algebra &amp; the FE connection</span></h2>
+<p>This is where Python meets everything in the math/FEA deep dives. Know these calls and what they do under the hood.</p>
+
+<h3>3.1 The essential calls</h3>
+<table>
+  <tr><th>Task</th><th>Call</th><th>Under the hood</th></tr>
+  <tr><td>Solve Ku=f</td><td><code>np.linalg.solve(K, f)</code></td><td>LU with partial pivoting (LAPACK)</td></tr>
+  <tr><td>SPD solve</td><td><code>scipy.linalg.cho_solve(cho_factor(K), f)</code></td><td>Cholesky (math/numerical deep dives)</td></tr>
+  <tr><td>Eigenproblem</td><td><code>np.linalg.eigh(A)</code> (symmetric)</td><td>real eigenvalues, orthonormal vectors</td></tr>
+  <tr><td>Generalized eig</td><td><code>scipy.linalg.eigh(K, M)</code></td><td>vibration Kφ=ω²Mφ</td></tr>
+  <tr><td>SVD</td><td><code>np.linalg.svd(A)</code></td><td>U,σ,Vᵀ (math deep dive, Part 5)</td></tr>
+  <tr><td>Least squares</td><td><code>np.linalg.lstsq(A, b)</code></td><td>SVD-based (never normal equations)</td></tr>
+</table>
+
+<h3>3.2 Don't invert — solve</h3>
+<div class="warn"><b>THE RULE</b>Never write <code>np.linalg.inv(K) @ f</code>. Use <code>np.linalg.solve(K, f)</code>: it's faster, more accurate, and doesn't form the dense inverse (math/numerical deep dives — factor-once-solve-many, conditioning). Forming inverses is the mark of someone who learned linear algebra from formulas, not computation.</div>
+
+<h3>3.3 Connecting to the math you know</h3>
+<pre><code>import numpy as np
+K = np.array([[2.,-1.,0.],[-1.,2.,-1.],[0.,-1.,1.]])
+w, V = np.linalg.eigh(K)        # eigenvalues w, eigenvectors V (columns)
+print(w)                         # all real, ascending (symmetric ⇒ spectral theorem)
+# verify: K V ≈ V diag(w)
+assert np.allclose(K @ V, V @ np.diag(w))</code></pre>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>You need natural frequencies of a structure given assembled K and M. Write the NumPy/SciPy call and convert to Hz, and say what to watch for.</summary><div class="qa-body"><pre><code>import numpy as np
+from scipy.linalg import eigh
+# K, M assembled, symmetric; M positive definite
+w2, phi = eigh(K, M)            # generalized eigenproblem K φ = ω² M φ
+omega = np.sqrt(np.maximum(w2, 0.0))   # rad/s (clip tiny negatives from round-off)
+f_hz = omega / (2*np.pi)               # Hz
+</code></pre>
+<code>scipy.linalg.eigh(K, M)</code> solves the symmetric generalized eigenproblem directly, returning ascending eigenvalues ω² and M-orthonormal mode shapes. Watch for: (1) rigid-body modes appear as ~0 eigenvalues — clip small negatives from round-off before the sqrt; (2) for large sparse K, M use <code>scipy.sparse.linalg.eigsh(K, k, M, sigma=0, which='LM')</code> (shift-invert Lanczos) to get just the lowest k modes instead of the dense all-modes solve; (3) check mass participation to know how many modes you need (numerical deep dive, Part 7). Knowing the dense vs sparse-Lanczos distinction and the rigid-body clip shows you understand both the API and the math beneath it.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">The SciPy ecosystem</span></h2>
+<p>SciPy is where the production-grade numerical tools live. Know which submodule solves which problem.</p>
+
+<h3>4.1 The map</h3>
+<table>
+  <tr><th>Submodule</th><th>For</th><th>Key calls</th></tr>
+  <tr><td><code>scipy.sparse</code></td><td>sparse matrices (FE stiffness!)</td><td><code>csr_matrix</code>, <code>lil_matrix</code> (build), <code>coo_matrix</code> (assemble)</td></tr>
+  <tr><td><code>scipy.sparse.linalg</code></td><td>sparse solve/eig</td><td><code>spsolve</code>, <code>cg</code>, <code>gmres</code>, <code>eigsh</code></td></tr>
+  <tr><td><code>scipy.linalg</code></td><td>dense linear algebra</td><td><code>cho_factor</code>, <code>eigh</code>, <code>lu</code>, <code>qr</code></td></tr>
+  <tr><td><code>scipy.optimize</code></td><td>root finding, minimization, curve fit</td><td><code>root</code>, <code>minimize</code>, <code>least_squares</code>, <code>curve_fit</code></td></tr>
+  <tr><td><code>scipy.interpolate</code></td><td>splines, interpolation</td><td><code>CubicSpline</code>, <code>interp1d</code>, <code>BSpline</code></td></tr>
+  <tr><td><code>scipy.integrate</code></td><td>quadrature, ODEs</td><td><code>quad</code>, <code>solve_ivp</code></td></tr>
+</table>
+
+<h3>4.2 Sparse assembly pattern (the FE-relevant one)</h3>
+<div class="wex"><div class="wex-h">Snippet — COO assembly then convert to CSR</div>
+<pre><code>import numpy as np
+from scipy.sparse import coo_matrix
+rows, cols, vals = [], [], []
+for e in elements:                 # gather-scatter (FEA-core deep dive, Part 6)
+    ke, dofs = element_stiffness(e)
+    for a in range(len(dofs)):
+        for b in range(len(dofs)):
+            rows.append(dofs[a]); cols.append(dofs[b]); vals.append(ke[a,b])
+K = coo_matrix((vals, (rows, cols)), shape=(n,n)).tocsr()  # duplicates summed
+</code></pre>
+<p>COO format sums duplicate (row,col) entries on conversion — exactly the scatter-add assembly. Then <code>scipy.sparse.linalg.spsolve(K, f)</code> or <code>cg(K, f)</code>.</p></div>
+
+<h3>4.3 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Fit a Paris-law line da/dN = C(ΔK)^m to log–log data. Which SciPy tool, and why fit in log space?</summary><div class="qa-body">Take logs: log(da/dN) = log C + m·log(ΔK) — linear in the unknowns (log C, m). Fit with least squares:
+<pre><code>import numpy as np
+logdK = np.log(dK); logr = np.log(dadN)
+A = np.vstack([np.ones_like(logdK), logdK]).T   # columns: [1, log ΔK]
+coef, *_ = np.linalg.lstsq(A, logr, rcond=None) # [log C, m]
+C = np.exp(coef[0]); m = coef[1]</code></pre>
+Or <code>scipy.optimize.curve_fit</code> directly on the power law. Why log space: (1) it linearizes the power law so a stable linear least-squares solves it (no iteration, no local minima); (2) fatigue da/dN spans many orders of magnitude, and a linear-space fit would be dominated by the largest values while ignoring the small-ΔK data — log space weights all decades comparably, which is physically appropriate; (3) measurement scatter in fatigue is roughly multiplicative (log-normal), so least squares in log space matches the error structure. Mention <code>rcond</code> and checking the residual/fit quality. This ties NumPy least squares (math deep dive, Part 5) to your structures work.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Performance — vectorize, profile, and when to drop to C</span></h2>
+<p>Engineering code must be fast enough. The hierarchy: vectorize first, profile to find the real bottleneck, then escalate to compiled code only where measured.</p>
+
+<h3>5.1 The performance ladder</h3>
+<ol>
+  <li><strong>Vectorize</strong> with NumPy (Part 2) — eliminates Python-loop overhead; usually 10–100×.</li>
+  <li><strong>Use the right algorithm/data structure</strong> — sparse not dense, kd-tree not all-pairs (DD-05 Part 8); a better big-O beats micro-optimization.</li>
+  <li><strong>Profile</strong> (<code>cProfile</code>, <code>%timeit</code>, line_profiler) — optimize the measured hot spot, never a guess.</li>
+  <li><strong>Compile the hot loop</strong> — Numba (<code>@njit</code>), Cython, or a C/C++ extension via <strong>pybind11</strong> — only where vectorization can't (irregular per-element loops, contact search).</li>
+</ol>
+
+<h3>5.2 Why FE codes are C++ with Python on top</h3>
+<div class="keyres">The pattern you'll see in production (and in tools like PyMAPDL/PyDPF you've used): a fast C/C++ numerical core (assembly, solvers) exposed to Python for scripting, setup, and post-processing via bindings (pybind11) or an API. Python's productivity for the 90% that isn't hot, C++ speed for the 10% that is. Knowing this division — and that pybind11 bridges them — is exactly the literacy a methods/GUI role wants.</div>
+
+<h3>5.3 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>Your NumPy post-processing script is slow. Walk through how you'd speed it up, in order.</summary><div class="qa-body">(1) <strong>Profile first</strong> — <code>cProfile</code> or <code>%timeit</code>/line_profiler to find the actual hot spot; never optimize by guessing (often the bottleneck is I/O or an accidental Python loop, not where you think). (2) <strong>Vectorize</strong> the hot loop — replace element-wise Python loops with NumPy array operations/broadcasting (Part 2); this alone is usually 10–100×. (3) <strong>Fix algorithm/data structures</strong> — if it's a many-points query, use a kd-tree (<code>scipy.spatial.cKDTree</code>) instead of all-pairs; use sparse matrices instead of dense; avoid repeated reallocation (preallocate arrays). (4) <strong>Reduce work</strong> — compute once and reuse (factor-once-solve-many), avoid recomputing invariants in loops. (5) <strong>Compile</strong> the irreducible hot loop with Numba <code>@njit</code> or Cython, or call a C++ routine via pybind11 — only after the above and only on the measured bottleneck. (6) <strong>Parallelize</strong> if embarrassingly parallel (<code>multiprocessing</code>, or vectorized BLAS threading). The disciplined order — profile → vectorize → better algorithm → compile — is the answer they want, not "rewrite it in C."</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">KATA — build a 1D FEM solver in NumPy</span></h2>
+<p>The single highest-value exercise in this portal. Implement the FEA-core 1D bar (DD-03 Part 1) from scratch. Type it, run it, verify it against the exact solution.</p>
+
+<h3>6.1 The complete solver (study the structure, then write it yourself blind)</h3>
+<pre><code>import numpy as np
+
+def solve_bar(n_elem, L, E, A, q, P):
+    """1D bar, fixed at x=0, end load P, distributed load q (const).
+       Linear elements. Returns nodal displacements."""
+    n_node = n_elem + 1
+    le = L / n_elem
+    ke = (E*A/le) * np.array([[1., -1.], [-1., 1.]])   # element stiffness (DD-03 P1)
+    fe = q*le/2 * np.array([1., 1.])                    # consistent load (DD-03 P1)
+
+    K = np.zeros((n_node, n_node))
+    f = np.zeros(n_node)
+    for e in range(n_elem):                              # assembly (scatter-add)
+        dofs = [e, e+1]
+        for a in range(2):
+            f[dofs[a]] += fe[a]
+            for b in range(2):
+                K[dofs[a], dofs[b]] += ke[a, b]
+    f[-1] += P                                           # end point load
+
+    # BC: u[0] = 0 by elimination
+    free = np.arange(1, n_node)
+    u = np.zeros(n_node)
+    u[free] = np.linalg.solve(K[np.ix_(free, free)], f[free])
+    return u
+
+# verify against exact for pure end load (q=0): u(x) = P x /(E A)
+u = solve_bar(10, 1.0, 200e9, 1e-4, 0.0, 1000.0)
+x = np.linspace(0, 1, 11)
+exact = 1000.0 * x / (200e9 * 1e-4)
+assert np.allclose(u, exact), "FEM should be exact for linear solution!"
+print("verified:", u[-1])</code></pre>
+
+<h3>6.2 Why this kata is worth ten hours</h3>
+<p>It exercises assembly (scatter-add), boundary-condition elimination, <code>solve</code> not <code>inv</code>, and verification against an analytical solution — the entire FEA-core deep dive in 25 lines. If you can write this blind and explain every line, you can discuss FEM implementation credibly and pass a coding round on it. Extend it: add quadratic elements, a convergence study (error vs h, expect the DD-03 Part 8 rate), and a 2D truss.</p>
+
+<h3>6.3 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Extend the solver to run a mesh-convergence study and confirm the theoretical rate. Sketch the code and expected result.</summary><div class="qa-body">Use a problem with a non-trivial exact solution (e.g. distributed load q≠0, exact u(x)=quadratic) so linear elements aren't exact, then refine:
+<pre><code>import numpy as np
+hs, errs = [], []
+for n in [2, 4, 8, 16, 32, 64]:
+    u = solve_bar(n, 1.0, E, A, q=1000.0, P=0.0)
+    x = np.linspace(0, 1, n+1)
+    exact = exact_u(x)                       # analytic quadratic solution
+    err = np.sqrt(np.mean((u - exact)**2))   # L2-ish error
+    hs.append(1.0/n); errs.append(err)
+rate = np.polyfit(np.log(hs), np.log(errs), 1)[0]   # slope on log-log
+print("observed rate:", rate)                # ~2 for linear elements (L2 displacement)</code></pre>
+Expected: the log–log slope ≈ 2 for linear elements in the L2 displacement norm (DD-03 Part 8: O(h^{p+1}) with p=1), and ≈1 if you measure an energy/stress norm. Getting the right slope <em>verifies your implementation</em> (a wrong slope means a bug — e.g. inconsistent load vector or BC error). This single exercise demonstrates coding + numerical-analysis + verification literacy together, which is exactly the combination the role wants and the perfect thing to have in your kata repo.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">KATAS — numerics &amp; geometry from scratch</span></h2>
+<p>A kata set covering the algorithms from the other deep dives. Implement each unassisted; they're small, high-signal, and directly tied to your target role.</p>
+
+<h3>7.1 Newton's method (numerical deep dive, Part 2)</h3>
+<pre><code>def newton(f, df, x0, tol=1e-12, maxit=50):
+    x = x0
+    for k in range(maxit):
+        fx = f(x)
+        if abs(fx) < tol:
+            return x, k
+        x -= fx/df(x)            # Newton step
+    raise RuntimeError("no convergence")</code></pre>
+
+<h3>7.2 Gauss quadrature (numerical deep dive, Part 6)</h3>
+<pre><code>import numpy as np
+def gauss_integrate(f, a, b, n=2):
+    xi, w = np.polynomial.legendre.leggauss(n)   # nodes & weights on [-1,1]
+    xm = 0.5*(b-a)*xi + 0.5*(a+b)                 # map to [a,b]
+    return 0.5*(b-a) * np.sum(w * f(xm))          # exact to degree 2n-1</code></pre>
+
+<h3>7.3 de Casteljau (geometry deep dive, Part 3)</h3>
+<pre><code>import numpy as np
+def de_casteljau(ctrl, u):
+    P = np.array(ctrl, dtype=float)     # (n+1, dim)
+    while len(P) > 1:
+        P = (1-u)*P[:-1] + u*P[1:]      # one round of lerps
+    return P[0]                          # the curve point C(u)</code></pre>
+
+<h3>7.4 The kata list (build a repo)</h3>
+<ul>
+  <li>Newton + secant; bisection. Gauss quadrature; compare to <code>scipy.integrate.quad</code>.</li>
+  <li>de Casteljau; B-spline basis via Cox–de Boor (geometry deep dive, Part 4).</li>
+  <li>Power iteration for the dominant eigenvalue (math deep dive, Part 3); verify vs <code>eigh</code>.</li>
+  <li>CG solver for an SPD system (numerical deep dive, Part 5); verify vs <code>solve</code>.</li>
+  <li>The 1D FEM (Part 6); then 2D truss; then a convergence study.</li>
+  <li>AABB overlap + a tiny BVH (geometry deep dive, Part 8).</li>
+</ul>
+
+<h3>7.5 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>Implement power iteration and explain how you'd verify it.</summary><div class="qa-body"><pre><code>import numpy as np
+def power_iteration(A, x0=None, tol=1e-12, maxit=1000):
+    n = A.shape[0]
+    x = np.ones(n) if x0 is None else x0.copy()
+    x /= np.linalg.norm(x)
+    lam_old = 0.0
+    for k in range(maxit):
+        y = A @ x
+        x = y / np.linalg.norm(y)
+        lam = x @ (A @ x)               # Rayleigh quotient
+        if abs(lam - lam_old) < tol:
+            return lam, x, k
+        lam_old = lam
+    return lam, x, k</code></pre>
+Verification: (1) compare the returned dominant eigenvalue against <code>np.linalg.eigh(A)</code>'s largest-magnitude eigenvalue — they should match to tolerance; (2) check the residual ‖A x − λ x‖ is near zero (defining property); (3) on a matrix with known spectrum (e.g. a diagonal matrix, or a symmetric matrix you constructed as QΛQᵀ) confirm it finds the largest |λ| and that convergence rate tracks |λ₂/λ₁| (math deep dive, Part 3). Testing against a known answer and checking the defining residual is the verification discipline (V&V deep dive) applied to your own code — exactly what you'd put in pytest (Part 8).</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Code quality — structure, testing &amp; version control</span></h2>
+<p>Writing correct code that others trust is the methods-engineer's product. Tests and version control are not optional extras; they're the deliverable's foundation.</p>
+
+<h3>8.1 Testing with pytest</h3>
+<div class="wex"><div class="wex-h">Snippet — a test file for the FEM kata</div>
+<pre><code>import numpy as np
+from bar_fem import solve_bar
+
+def test_end_load_is_exact():
+    u = solve_bar(10, 1.0, 200e9, 1e-4, q=0.0, P=1000.0)
+    x = np.linspace(0, 1, 11)
+    exact = 1000.0 * x / (200e9 * 1e-4)
+    np.testing.assert_allclose(u, exact, rtol=1e-10)
+
+def test_fixed_node_is_zero():
+    u = solve_bar(5, 1.0, 200e9, 1e-4, q=10.0, P=0.0)
+    assert u[0] == 0.0
+
+def test_convergence_rate():
+    # refine and check the log-log slope ≈ 2 (DD-03 Part 8)
+    ...</code></pre>
+<p>Run with <code>pytest</code>. Use <code>np.testing.assert_allclose</code> for floats (never <code>==</code> — Part 1 of the numerical deep dive). Verification cases become regression tests (V&V deep dive).</p></div>
+
+<h3>8.2 Project structure &amp; habits</h3>
+<ul>
+  <li>Small pure functions; clear names; docstrings stating units and assumptions.</li>
+  <li>Separate computation from I/O and plotting (testable core).</li>
+  <li>Type hints for interfaces; avoid global mutable state.</li>
+  <li><strong>Git</strong>: commit small, message clearly; the history is your evidence of unassisted work (Part 10).</li>
+</ul>
+
+<h3>8.3 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>What would you put in a test suite for a numerical routine, and why is testing especially important for engineering code?</summary><div class="qa-body">Test categories: (1) <strong>analytic/known-answer</strong> — compare against exact solutions (the bar's linear case is exact; Kirsch hole Kt=3; a quadrature against a polynomial integral); (2) <strong>properties/invariants</strong> — symmetry of K, rigid-body null space, partition of unity summing to 1, contour-independence of J; (3) <strong>convergence</strong> — observed order matches theory under refinement (a wrong slope catches subtle bugs); (4) <strong>edge cases</strong> — zero load, single element, degenerate input; (5) <strong>regression</strong> — store reference outputs and fail on unexpected change. Use float-tolerant assertions (<code>assert_allclose</code>). Why it matters especially in engineering: a numerical bug doesn't crash — it silently returns a plausible-but-wrong number that could lead to an unsafe design decision; tests are the verification layer (V&V deep dive) that catches "converged but wrong." Saying this connects coding to safety-critical methods culture, which is precisely your positioning.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Visualization &amp; data handling</span></h2>
+<p>Engineering Python ends in plots and data wrangling. Enough matplotlib/pandas to present results cleanly.</p>
+
+<h3>9.1 matplotlib essentials</h3>
+<pre><code>import matplotlib.pyplot as plt
+import numpy as np
+x = np.linspace(0, 1, 100)
+fig, ax = plt.subplots()
+ax.plot(x, x**2, label="u(x)")
+ax.set_xlabel("x [m]"); ax.set_ylabel("displacement [m]")
+ax.legend(); ax.grid(True)
+fig.savefig("result.png", dpi=150)        # for reports</code></pre>
+<p>Know: line/scatter, log–log (for convergence plots — <code>ax.loglog</code>), subplots, labeling with units, saving figures. A convergence study plotted on log–log axes with the slope annotated is a portfolio-grade artifact.</p>
+
+<h3>9.2 pandas (just enough)</h3>
+<ul>
+  <li><code>pd.read_csv</code> / <code>DataFrame</code> for tabular test data (fatigue tables, material props).</li>
+  <li>Filtering, groupby, and joining — for organizing results and parameter studies.</li>
+  <li>For grouped cross-validation (avoiding data leakage — your ML project), pandas groupby is the tool.</li>
+</ul>
+
+<h3>9.3 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>You ran a parametric FE study (20 designs, several outputs each) saved as CSV. How do you load, find the best design, and plot a trend in Python?</summary><div class="qa-body"><pre><code>import pandas as pd, matplotlib.pyplot as plt
+df = pd.read_csv("study.csv")              # columns: thickness, load, max_stress, mass
+feasible = df[df.max_stress < 250e6]       # apply the stress allowable
+best = feasible.loc[feasible.mass.idxmin()] # lightest feasible design
+print(best)
+fig, ax = plt.subplots()
+ax.plot(df.thickness, df.max_stress, "o-")
+ax.axhline(250e6, ls="--", color="r", label="allowable")
+ax.set_xlabel("thickness [m]"); ax.set_ylabel("max stress [Pa]"); ax.legend()
+fig.savefig("trend.png", dpi=150)</code></pre>
+This loads the data (<code>read_csv</code>), filters to feasible designs against the allowable (boolean indexing), selects the minimum-mass feasible design (<code>idxmin</code>), and plots the stress–thickness trend with the allowable line. It demonstrates the everyday engineering-Python loop — wrangle results, apply constraints, find an optimum, visualize — which is most of what you'd do day-to-day in a methods role, and shows you can turn raw study output into a decision and a report figure.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis — the honest narrative &amp; interview strategy</span></h2>
+<p>How to convert this work into a credible interview story and survive a live coding round.</p>
+
+<h3>10.1 The honest Python narrative</h3>
+<div class="keyres">"Historically my Python at work was basic and AI-assisted. Over the last months I rebuilt it deliberately, unassisted — daily katas, my own FEM/geometry/numerics implementations, all in a dated Git repo. In this interview, everything is me." This converts a weakness into a <em>discipline</em> story, backed by evidence. Never hide the gap; own the deliberate closing of it (behavioral bank, B23).</div>
+
+<h3>10.2 Live coding strategy</h3>
+<ul>
+  <li><strong>Think aloud</strong> — narrate your plan before typing; interviewers score reasoning, not just the final code.</li>
+  <li><strong>Start simple, then refine</strong> — get a working brute-force version, then optimize (vectorize, better algorithm). A working slow solution beats an elegant non-working one.</li>
+  <li><strong>Test as you go</strong> — check against a known case; it shows verification instinct.</li>
+  <li><strong>Know your complexity</strong> — state the big-O and where it could be improved (CS deep dive).</li>
+  <li><strong>Bound your knowledge honestly</strong> — "I'd reach for <code>scipy.spatial.cKDTree</code> here; I understand it as a kd-tree for O(log n) queries" beats bluffing.</li>
+</ul>
+
+<h3>10.3 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>An interviewer says "write a function to integrate any f over [a,b]." Walk through your live-coding approach.</summary><div class="qa-body">Think aloud first: "I'll use Gauss–Legendre quadrature — exact to degree 2n−1, the standard for smooth integrands; I'll get nodes/weights from <code>numpy.polynomial.legendre.leggauss</code>, map them from [−1,1] to [a,b], and weight-sum." Then write the simple version (Part 7.2), run it on a known integral (∫₀¹ x² = 1/3) to verify, and state the result matches. Then offer refinements out loud: increase n for higher accuracy, switch to adaptive quadrature (<code>scipy.integrate.quad</code>) for difficult/oscillatory integrands or to control error automatically, and note the degree-2n−1 exactness so for polynomials I can pick n exactly. Bound honestly: "for singular or infinite-domain integrals I'd use specialized rules / <code>quad</code> with weight functions." This sequence — state approach, simplest correct version, verify against a known answer, then discuss refinements and limits — is exactly the temperament that passes coding rounds, and it shows the numerical-methods understanding behind the code (numerical deep dive, Part 6).</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>How does your kata repo answer the "are you really able to code unassisted?" doubt?</summary><div class="qa-body">The repo is concrete, dated, inspectable evidence: a Git history showing incremental commits over weeks — Newton, quadrature, de Casteljau, a 1D FEM with a convergence study, a CG solver, all with pytest verification against analytic answers. In the interview I can (1) point to it, (2) reproduce any of it live unassisted, and (3) explain every line and the math beneath it (linking to the FEA/numerical/geometry deep dives). That triangulation — it exists, I can rebuild it now, and I understand it deeply — is far more convincing than any claim. It also models the methods-engineer values the role wants: verified, version-controlled, well-structured code. The honest framing (Part 10.1) plus the repo turns the single biggest doubt about your candidacy into a demonstrated strength. Make sure the repo is real, dated, and reproducible before the interview — it's the linchpin of your whole Python story.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-08</b>If you can write the 1D FEM, Newton, Gauss quadrature, and de Casteljau blind, vectorize a pairwise computation, choose solve-not-invert, and tell the honest-narrative story backed by a real kata repo, your Python gap is closed in the only way that counts. Next: <a href="mod-meshing.html">Mesh generation</a> &amp; the remaining deep dives. Quick-reference summary: <a href="mod-python.html">MOD-08</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

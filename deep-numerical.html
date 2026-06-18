@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numerical Techniques — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-02 · from MOD-02</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~14–16 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Numerical techniques — deep dive</h1>
+    <p>How the equations actually get solved: floating point, root-finding, interpolation, direct and iterative linear solvers, quadrature, eigensolvers, time integration, and optimization. This is the machinery beneath every FEA run. Builds on the <a href="deep-math.html">math deep dive</a> (conditioning, SPD, eigenproblems). Study only this for numerical-methods depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>HOW TO STUDY THIS PAGE</b>Each Part pairs the "what the algorithm does" with "what it means for your FE model." Re-derive the key recurrences on paper, then answer the practice problems closed-book. The single most-tested theme: <em>why a method converges fast or slow, and what breaks it</em>.</div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">Floating point &amp; the anatomy of round-off</span></h2>
+<p>Every number in a solver is an approximation. Knowing exactly how, and where error is born, is the foundation for trusting (or distrusting) a result.</p>
+
+<h3>1.1 The IEEE-754 double</h3>
+<p>A double-precision number is sign × 1.mantissa × 2^exponent with a 52-bit mantissa — about 15–16 significant decimal digits. Two derived constants matter:</p>
+<ul>
+  <li><strong>Machine epsilon</strong> ε ≈ 2.22×10⁻¹⁶: the gap between 1.0 and the next representable double. Any quantity smaller than ε relative to 1 is invisible.</li>
+  <li><strong>Dynamic range</strong> ~10⁻³⁰⁸ to 10³⁰⁸: overflow/underflow are rarely the issue; <em>precision loss</em> is.</li>
+</ul>
+
+<h3>1.2 The two ways accuracy dies</h3>
+<div class="keyres"><strong>(1) Round-off accumulation:</strong> each operation rounds to the nearest double, injecting a relative error ≤ ε/2. Over N operations errors can accumulate (often like √N for random signs, up to N in the worst case). <strong>(2) Catastrophic cancellation:</strong> subtracting two nearly equal numbers cancels the leading digits, promoting tiny round-off in the trailing digits to dominate the result.</div>
+<div class="wex"><div class="wex-h">Worked example — cancellation in the quadratic formula</div>
+<p>Solving ax²+bx+c=0 with b≫4ac, the root (−b+√(b²−4ac))/(2a) subtracts two nearly equal numbers (√(b²−4ac) ≈ |b|), losing precision. Fix: compute the well-conditioned root first, then use the product of roots x₁x₂ = c/a to get the other. Same algebra, vastly better accuracy. This is the archetype: <em>rearrange to avoid subtracting near-equals</em>.</p></div>
+
+<h3>1.3 Practical rules</h3>
+<ul>
+  <li>Never test floats with <code>==</code>; compare with a tolerance: <code>abs(a-b) &lt;= tol*max(1,abs(a),abs(b))</code>.</li>
+  <li>Sum many numbers from smallest to largest (or use compensated/Kahan summation) to limit accumulation.</li>
+  <li>Scale your DOFs/units so quantities are O(1) — mixing 10⁹ Pa stiffness with 10⁻⁶ m displacements invites cancellation and conditioning loss (math deep dive, Part 6).</li>
+</ul>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>Why can computing strain as (L−L₀)/L₀ be inaccurate for small strains, and how do you mitigate it?</summary><div class="qa-body">For small strains L≈L₀, so L−L₀ subtracts two nearly equal large numbers — catastrophic cancellation: if L and L₀ each carry 16 digits and agree in the first 6, the difference retains only ~10 significant digits, and dividing by L₀ propagates that loss. Mitigations: (1) store/compute the displacement (L−L₀) directly as the primary quantity rather than reconstructing it from two absolute lengths; (2) use a strain measure formulated to avoid the subtraction where possible; (3) carry sufficient precision and scale coordinates so the difference isn't lost. In FE codes this is why displacements (not absolute positions) are the primary DOFs and why coordinate systems are placed to keep numbers O(1). It's the same cancellation lesson as the quadratic formula.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">Root finding &amp; Newton's method</span></h2>
+<p>Newton's method is the engine of every nonlinear FE solve — understand it deeply because the nonlinear deep dive is built on it.</p>
+
+<h3>2.1 The methods, ranked</h3>
+<table>
+  <tr><th>Method</th><th>Update</th><th>Convergence</th><th>Robustness</th></tr>
+  <tr><td>Bisection</td><td>halve a bracketing interval</td><td>linear (1 bit/step)</td><td>guaranteed if sign change bracketed</td></tr>
+  <tr><td>Newton–Raphson</td><td>x_{k+1}=x_k − f(x_k)/f′(x_k)</td><td><strong>quadratic</strong> near root</td><td>can diverge if far / f′≈0</td></tr>
+  <tr><td>Secant</td><td>Newton with finite-difference slope</td><td>superlinear (~1.6)</td><td>no derivative needed</td></tr>
+</table>
+
+<h3>2.2 Why Newton converges quadratically</h3>
+<ol class="deriv">
+  <li>Expand f about the root x*: 0 = f(x*) = f(x_k) + f′(x_k)(x*−x_k) + ½f″(ξ)(x*−x_k)².</li>
+  <li>Divide by f′(x_k) and rearrange using the Newton update: x_{k+1} − x* = −½ [f″(ξ)/f′(x_k)] (x_k − x*)².</li>
+  <li>So the new error is proportional to the <em>square</em> of the old error: e_{k+1} ≈ C e_k². Roughly, the number of correct digits doubles each iteration — once you're close.</li>
+</ol>
+<div class="warn"><b>THE CATCH</b>Quadratic convergence is <em>local</em> — only near the root. Far away, or where f′ is near zero, Newton can overshoot or diverge. This is exactly why nonlinear FE solvers use <strong>line search</strong> (damp the step), <strong>load incrementation</strong> (start close), and <strong>arc-length control</strong> (handle f′→0 at limit points) — all covered in the nonlinear deep dive.</div>
+
+<h3>2.3 Newton in n dimensions (the FE form)</h3>
+<p>For a system R(u)=0 (R = residual = internal − external forces), the update solves the linearized system using the tangent (Jacobian) matrix K_T = ∂R/∂u:</p>
+<div class="formula">K_T(u_k) Δu = −R(u_k), then u_{k+1} = u_k + Δu</div>
+<p>So each Newton iteration is one linear solve with the tangent stiffness. The quality of K_T sets the convergence: the <em>exact consistent tangent</em> gives true quadratic convergence; an approximate tangent (modified Newton, reusing K_T) converges only linearly but saves refactorizations. This tradeoff is a recurring nonlinear-FE theme.</p>
+
+<h3>2.4 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>Your nonlinear FE solve converges in 3–4 iterations per increment, then suddenly takes 15+ and starts oscillating. Diagnose using Newton theory.</summary><div class="qa-body">Fast (3–4 iter) convergence means you had the quadratic regime with a good consistent tangent. A jump to many oscillating iterations signals you've left that regime: (1) a sharp nonlinearity entered — contact status changing, onset of plasticity, or a stiffness discontinuity — so the tangent at the start of the increment poorly predicts the step; (2) approaching a limit/bifurcation point where K_T becomes singular (f′→0), so Newton overshoots; (3) the load increment got too large, starting too far from the root. Remedies: cut the increment size (start closer), enable line search (damp overshoot), switch to arc-length near limit points, and ensure the consistent (not approximate) tangent is used. Oscillation without divergence often means the step is bouncing across the root — line search fixes it.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.2</span>Why might a solver use the exact tangent on some iterations and a reused (modified-Newton) tangent on others?</summary><div class="qa-body">Cost vs convergence tradeoff. The exact consistent tangent gives quadratic convergence (few iterations) but requires forming and factorizing K_T every iteration — expensive for large models. Modified Newton reuses a previously factorized tangent for several iterations: each iteration is cheap (just a back-substitution), but convergence drops to linear (more iterations). Solvers blend them: form a fresh tangent at the start of an increment or when convergence stalls, and reuse it while convergence stays healthy. Quasi-Newton (BFGS) methods update the tangent cheaply from successive residuals as a middle ground. The right mix depends on factorization cost relative to iteration count — large 3D models favor reuse; sharply nonlinear steps favor fresh exact tangents.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Interpolation &amp; approximation</span></h2>
+<p>Interpolation underlies shape functions, post-processing, and any time you fit a curve to data. The key tension is accuracy vs stability.</p>
+
+<h3>3.1 Polynomial interpolation and its danger</h3>
+<p>A degree-n polynomial through n+1 points exists and is unique. But high-degree interpolation on equally spaced points suffers <strong>Runge's phenomenon</strong> — wild oscillations near the interval ends. Lesson: don't fit one high-degree polynomial through many points. Instead use either Chebyshev-spaced points (cluster near ends) or piecewise low-degree polynomials.</p>
+
+<h3>3.2 Splines &amp; piecewise interpolation</h3>
+<p>Cubic splines join cubic pieces with C² continuity — smooth, no Runge oscillation, the standard for smooth data fitting. <strong>This is exactly the FEM idea</strong>: replace one global high-degree fit with many local low-degree pieces (shape functions), trading a little smoothness for stability and locality. Recognizing that FE shape functions are piecewise polynomial interpolation connects this Part to the FEA-core deep dive.</p>
+
+<h3>3.3 Least-squares fitting (over-determined data)</h3>
+<p>When you have more data than parameters (fitting a Paris-law line to da/dN data, calibrating a material model), you minimize ‖Ax−b‖² — the least-squares problem from the math deep dive. Solve via QR or SVD, never the normal equations (κ² blow-up). The residual norm tells you the fit quality; the condition number of A tells you how trustworthy the fitted parameters are.</p>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>A colleague fits a 12th-degree polynomial through 13 equally spaced material-test points to "capture the curve exactly." Why is this a bad idea, and what should they do?</summary><div class="qa-body">It triggers Runge's phenomenon: a high-degree polynomial on equally spaced points oscillates violently between points near the interval ends, so although it passes through all 13 points exactly, it can swing wildly (and unphysically) between them and is hypersensitive to any data noise — derivatives (slopes/tangent moduli) are especially corrupted. Better options: (1) a cubic spline — piecewise cubics with C² continuity, smooth and oscillation-free; (2) a low-degree least-squares fit if the data is noisy (don't interpolate noise — approximate it); (3) if a single polynomial is required, use Chebyshev-spaced nodes which suppress the end oscillation. The general rule: prefer piecewise-low-degree (splines) or least-squares over high-degree global interpolation — the same philosophy as FEM's piecewise shape functions.</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Direct linear solvers — LU, Cholesky, sparsity &amp; fill-in</span></h2>
+<p>Solving Ku=f is the inner loop of FEA. Direct solvers factorize K exactly (up to round-off); their cost and memory are dominated by sparsity handling.</p>
+
+<h3>4.1 LU and Cholesky recap</h3>
+<p>From the math deep dive: LU factors a general matrix (~⅔n³ dense), Cholesky factors an SPD matrix (~n³/3, no pivoting, fails iff not positive definite). Solving is then two triangular sweeps (~n² each), so the win is <strong>factor once, solve many</strong> for multiple load cases.</p>
+
+<h3>4.2 Sparsity and fill-in (the real cost driver)</h3>
+<p>FE stiffness matrices are sparse — each node couples only to its mesh neighbors, so K has O(n) nonzeros, not n². But factorization creates <strong>fill-in</strong>: zeros become nonzeros as elimination proceeds, inflating memory and cost. The amount of fill depends drastically on the elimination <em>order</em>.</p>
+<div class="keyres">Reordering the DOFs to minimize fill is essential. Two standard strategies: <strong>minimum-degree</strong> (greedily eliminate the node with fewest connections) and <strong>nested dissection</strong> (recursively split the mesh by small separators). Good ordering can turn an infeasible factorization into a fast one — for a 3D solid, nested dissection gives ~O(n²) work and O(n^{4/3}) storage instead of catastrophic dense fill.</div>
+
+<h3>4.3 When direct solvers run out of room</h3>
+<p>For very large 3D solid models (tens of millions of DOFs), even optimally ordered direct factorization needs too much memory (the factor is far denser than K). That's the crossover to iterative solvers (Part 5). The rule of thumb: 2D/shell models and moderate 3D → direct (robust, handles many load cases); large 3D solids → iterative (linear memory).</p>
+
+<h3>4.4 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Two engineers solve the same 5-million-DOF model; one's direct solve uses 40 GB and finishes, the other's exhausts 256 GB and fails. Same matrix. What differs?</summary><div class="qa-body">Almost certainly DOF ordering / fill-reducing reordering. The factorization's memory is dominated by fill-in, which depends heavily on elimination order. With a good ordering (nested dissection or minimum-degree, which solvers apply by default but which can be disabled or defeated by how the model is set up) fill is contained; with a poor ordering (e.g. natural node numbering on a 3D mesh, or an ordering broken by many constraint equations/MPCs spanning distant DOFs) fill explodes and memory blows up. Other contributors: dense coupling from global constraints, RBE/MPC connections linking far-apart nodes, or accidentally requesting a dense/unsymmetric solver. Fix: ensure a fill-reducing reordering is active, reduce long-range constraints, and consider an iterative solver for very large 3D solids.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Iterative solvers — CG, GMRES &amp; preconditioning</span></h2>
+<p>Iterative solvers trade exactness for linear memory, essential for large 3D problems. The dominant ideas: Krylov subspaces and preconditioning.</p>
+
+<h3>5.1 Conjugate Gradient (for SPD systems)</h3>
+<div class="keyres">CG solves SPD Ku=f by producing, at step k, the vector that <strong>minimizes the energy norm of the error</strong> ‖u−u_k‖_K over the Krylov subspace span{r₀, Kr₀, …, K^{k−1}r₀}. It uses short three-term recurrences (cheap, low memory) thanks to K-conjugate (A-orthogonal) search directions.</div>
+<p>Understand CG conceptually: it builds K-orthogonal directions so each step is an independent 1D energy minimization — no need to store all past directions. Convergence depends on conditioning:</p>
+<div class="formula">‖error‖_K at step k ≤ 2 ((√κ − 1)/(√κ + 1))ᵏ ‖error‖_K at step 0</div>
+<p>So iterations scale like √κ — and since κ(K)~h⁻², refining the mesh slows CG (~h⁻¹ more iterations) unless you precondition. This is the math-deep-dive conditioning story made operational.</p>
+
+<h3>5.2 GMRES (for nonsymmetric/indefinite systems)</h3>
+<p>When K isn't SPD (convection terms, certain coupled or mixed formulations), CG's energy-norm trick doesn't apply. GMRES minimizes the residual norm over the Krylov subspace but must store all previous vectors (memory grows), so it's usually <em>restarted</em> (GMRES(m)) at the cost of slower convergence. Know it as "the nonsymmetric Krylov solver."</p>
+
+<h3>5.3 Preconditioning — the decisive factor</h3>
+<div class="keyres">A preconditioner M ≈ K (cheap to invert) transforms the system to M⁻¹Ku = M⁻¹f, clustering the spectrum so the effective κ is small and iterations plummet. Choices: <strong>Jacobi</strong> (diagonal — trivial, weak), <strong>incomplete Cholesky/ILU</strong> (approximate factorization — moderate), <strong>algebraic multigrid (AMG)</strong> (near-optimal for elliptic problems — iterations roughly independent of mesh size).</div>
+<p>The headline: an unpreconditioned CG on a fine 3D model may never converge in practice; with AMG it converges in tens of iterations. Iterative-solver performance <em>is</em> preconditioner performance.</p>
+
+<h3>5.4 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>You switch a large 3D model from a direct to an iterative (CG) solver to save memory, but it now takes thousands of iterations and barely converges. What's wrong and what do you do?</summary><div class="qa-body">CG iteration count scales like √κ, and a fine 3D elastic model has large κ (~h⁻², worsened by stiffness contrast, bad elements, near-incompressibility). Unpreconditioned or weakly preconditioned (Jacobi) CG therefore crawls. Fixes: (1) use a strong preconditioner — algebraic multigrid (AMG) makes iterations nearly mesh-independent for elliptic elasticity; incomplete Cholesky is a cheaper middle ground; (2) improve conditioning at the source — fix distorted elements, scale DOFs/units to O(1), address soft-stiff material contrast (e.g. constrain rather than model a near-rigid part); (3) for near-incompressible regions use mixed u-p elements (which also avoid volumetric locking). If after good preconditioning it still struggles, the model may be near-singular (mechanism/instability) — check definiteness. The key insight: "iterative solver is slow" almost always means "preconditioner too weak for this κ."</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.2</span>Why does CG require an SPD matrix, and what do you use if your system isn't?</summary><div class="qa-body">CG is derived as minimizing the error in the energy (A-)norm ‖e‖_A=√(eᵀAe); this is only a valid norm if A is symmetric positive definite (otherwise eᵀAe can be zero or negative for e≠0, so it isn't a norm and the minimization is ill-defined). The conjugacy/short-recurrence structure also relies on symmetry. If the system isn't SPD — nonsymmetric (convection, follower loads, some contact/coupled physics) or indefinite (saddle-point systems from Lagrange-multiplier constraints or mixed u-p formulations) — use GMRES or BiCGStab for nonsymmetric systems, or MINRES for symmetric-indefinite ones, typically with an appropriate (e.g. block) preconditioner. Recognizing the matrix structure (SPD vs symmetric-indefinite vs nonsymmetric) to pick the right Krylov method is exactly the judgment interviewers probe.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Numerical integration (quadrature)</span></h2>
+<p>Quadrature evaluates the integrals that build element matrices. The FEA-core deep dive uses Gauss rules; here is the full theory.</p>
+
+<h3>6.1 Newton–Cotes vs Gauss</h3>
+<ul>
+  <li><strong>Newton–Cotes</strong> (trapezoidal, Simpson) use equally spaced points; simple but limited accuracy and prone to the same equally-spaced instabilities as interpolation at high order.</li>
+  <li><strong>Gaussian quadrature</strong> optimally <em>places</em> the points (at roots of Legendre polynomials) and weights them, achieving exactness for degree 2n−1 with n points — twice the order of a fixed-node rule. This optimality is why FEA uses Gauss.</li>
+</ul>
+
+<h3>6.2 Deriving and proving Gauss</h3>
+<ol class="deriv">
+  <li>2-point rule on [−1,1]: by symmetry x₂=−x₁, w₁=w₂=w. Match degree 0 (2w=2 ⇒ w=1) and degree 2 (2wx₁²=2/3 ⇒ x₁=1/√3); odd powers vanish by symmetry ⇒ exact to degree 3.</li>
+  <li>General 2n−1 proof: choose the n nodes as roots of the degree-n Legendre polynomial P_n. Any polynomial f of degree ≤2n−1 divides as f = qP_n + r with deg q, r ≤ n−1. ∫qP_n = 0 because P_n is orthogonal to all lower-degree polynomials; the rule integrates r (degree ≤ n−1) exactly by construction. Hence f is integrated exactly. ∎</li>
+</ol>
+
+<h3>6.3 Why integration order is a modeling lever (not just accuracy)</h3>
+<p>From the FEA-core deep dive: full integration is exact-but-can-lock; reduced integration relieves locking but admits hourglass modes; selective reduced integration targets the volumetric term. So "how many Gauss points" controls locking and hourglassing, not merely the integration error — a point worth making explicitly because it surprises people who think of quadrature as a passive accuracy setting.</p>
+
+<h3>6.4 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>Why does Gaussian quadrature achieve degree 2n−1 with only n points, while Simpson's rule (3 points) reaches only degree 3?</summary><div class="qa-body">Gauss has twice the free parameters working for it: with n points it chooses both the n weights <em>and</em> the n node locations (2n unknowns), letting it match 2n monomials → exact to degree 2n−1. Newton–Cotes rules like Simpson fix the nodes at equal spacing and only choose the weights (n unknowns), so they match ~n conditions → degree ~n−1 (Simpson's symmetry buys one extra, reaching degree 3 with 3 points). The deeper reason is orthogonality: placing nodes at Legendre-polynomial roots annihilates the high-degree part of any integrand via ∫qP_n=0 (§6.2). The practical consequence: Gauss gets element integrals right with fewer evaluations, which is why FEA universally uses it.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Eigenvalue solvers at scale</span></h2>
+<p>Modal analysis, buckling, and stability all reduce to large generalized eigenproblems Kφ=λMφ. You won't implement these, but you must know what the solver does and how to drive it.</p>
+
+<h3>7.1 The challenge</h3>
+<p>K and M are huge and sparse; you want only the lowest few (or a targeted band of) eigenvalues, not all n. Dense methods (QR algorithm) are out — they cost O(n³) and destroy sparsity. Sparse iterative eigensolvers extract just the modes you need.</p>
+
+<h3>7.2 The methods to name</h3>
+<table>
+  <tr><th>Method</th><th>What it does</th><th>When</th></tr>
+  <tr><td>Power iteration</td><td>finds the dominant eigenpair (math deep dive)</td><td>conceptual baseline</td></tr>
+  <tr><td>Lanczos / Block Lanczos</td><td>builds a small tridiagonal Krylov projection whose eigenvalues approximate the extreme ones of the pair</td><td>standard for lowest modes</td></tr>
+  <tr><td>Shift-and-invert</td><td>solves (K−σM)⁻¹ to target modes near a chosen frequency σ</td><td>modes in a frequency band</td></tr>
+  <tr><td>Subspace iteration</td><td>iterates a block of vectors, M-orthonormalizing</td><td>robust, many modes</td></tr>
+  <tr><td>Sturm sequence check</td><td>counts eigenvalues below a shift via pivot signs of K−σM</td><td>guarantee no modes missed</td></tr>
+</table>
+
+<h3>7.3 Driving a modal solve well</h3>
+<ul>
+  <li>Request enough modes for ~90% cumulative <strong>mass participation</strong> in each excitation direction — that's when you've captured the dynamics that matter.</li>
+  <li>Use shift-and-invert near a forcing frequency to get the locally important modes cheaply.</li>
+  <li>Always heed a Sturm check, especially with symmetry (repeated/clustered eigenvalues are easy to skip — math deep dive, Part 3).</li>
+</ul>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>A modal analysis returns 30 modes but the cumulative mass participation in the vertical direction is only 60%. What does that mean and what do you do?</summary><div class="qa-body">Mass participation measures how much of the structure's mass is "activated" by each mode in a given direction; 60% cumulative means the 30 extracted modes only represent 60% of the dynamic response vertically — 40% of the mass responds in modes you haven't captured (likely higher-frequency or local modes, or rigid-body/constraint-related response). Consequences: a modal-superposition forced response or response-spectrum analysis would under-predict the vertical response. Actions: (1) extract more modes (raise the frequency cutoff) until participation reaches ~90%; (2) add a residual/static-correction (missing-mass) term to account for the truncated high-frequency response without extracting every mode; (3) check whether a constraint or massless region is causing a participation gap. The 90% rule of thumb is the standard acceptance criterion, and missing it is a real, common finding.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Time integration — implicit, explicit &amp; the CFL limit</span></h2>
+<p>Transient and dynamic problems march in time. The implicit-vs-explicit choice is one of the most consequential in computational mechanics.</p>
+
+<h3>8.1 The two families</h3>
+<table>
+  <tr><th></th><th>Implicit (e.g. Newmark, HHT)</th><th>Explicit (central difference)</th></tr>
+  <tr><td>Per step</td><td>solve a (nonlinear) system — expensive</td><td>no solve; just mat-vec — cheap</td></tr>
+  <tr><td>Stability</td><td>unconditionally stable (large Δt OK)</td><td>conditionally stable (Δt ≤ Δt_crit)</td></tr>
+  <tr><td>Best for</td><td>structural dynamics, slow/quasi-static, low-frequency</td><td>wave propagation, impact, crash, very short events</td></tr>
+</table>
+
+<h3>8.2 The Newmark family (implicit)</h3>
+<p>Newmark-β assumes velocity/displacement updates parameterized by β, γ. The average-acceleration choice (β=¼, γ=½) is unconditionally stable and energy-conserving; adding numerical damping (HHT-α) suppresses spurious high-frequency noise. Implicit means each step solves M, C, K together — you pay per step but can take big steps.</p>
+
+<h3>8.3 The explicit CFL stability limit (derive it)</h3>
+<p>Central-difference time integration is stable only if the timestep resolves the fastest wave:</p>
+<ol class="deriv">
+  <li>Apply central differences to Mü+Ku=0; the amplification factor stays bounded (spectral radius ≤ 1) only if Δt ≤ 2/ω_max.</li>
+  <li>ω_max is bounded by the highest element frequency (Irons' bound), ≈ 2c/h_min where c=√(E/ρ) is the dilatational wave speed and h_min the smallest element dimension.</li>
+  <li>So Δt_crit ≈ h_min/c — <strong>a wave must not cross the smallest element in one step</strong> (the Courant–Friedrichs–Lewy condition).</li>
+</ol>
+<div class="keyres">Δt_crit ≈ h_min/c. One tiny or stiff element throttles the entire explicit analysis. <strong>Mass scaling</strong> artificially raises ρ (lowers c) on the offending elements to enlarge Δt — acceptable only where the added mass doesn't corrupt the dynamics. This is the central tradeoff in explicit modeling.</div>
+
+<h3>8.4 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>An explicit crash simulation is running 5× slower than expected. You find a handful of tiny elements from a sliver in the CAD geometry. Connect the dots.</summary><div class="qa-body">The stable timestep is Δt_crit ≈ h_min/c, set by the <em>smallest</em> element in the whole model. A few slivers with tiny h_min force a minuscule Δt everywhere (explicit uses one global step), so the analysis needs far more steps — directly explaining the 5× slowdown. Fixes, in order: (1) clean the geometry / remesh to eliminate the slivers (best — removes the cause); (2) apply selective mass scaling to just those tiny elements to raise their stable step, accepting a small, checked increase in mass where dynamics are insignificant there; (3) global mass scaling if the event is slow enough that added mass doesn't distort inertia (verify added-mass and energy ratios stay small). The lesson — "one bad element sets the timestep" — is a frequent explicit-dynamics interview point and a real production headache.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.2</span>When would you choose implicit over explicit for a dynamic problem, and vice versa?</summary><div class="qa-body">Choose <strong>explicit</strong> for very short, high-frequency, highly nonlinear events — impact, crash, blast, ballistic, fast contact — where the physics already demands tiny timesteps (so the CFL limit isn't the binding constraint), contact is abundant (explicit handles many contacts cheaply with no global solve), and you want to avoid convergence difficulties of implicit Newton. Choose <strong>implicit</strong> for structural dynamics, vibration, seismic, and slow/quasi-static loading where the response is dominated by low frequencies: implicit's unconditional stability lets you take large timesteps spanning many CFL-sized steps, so despite the cost per step (a system solve) the total cost is far lower, and you get equilibrium-satisfying solutions. Rough rule: event duration ≪ ms and contact-heavy → explicit; event spans many vibration periods or is quasi-static → implicit. Some codes do quasi-static problems explicitly with mass scaling when implicit convergence is hopeless (severe contact/instability).</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Optimization &amp; nonlinear minimization</span></h2>
+<p>Optimization appears in calibration, design, and inverse problems. The core ideas mirror root-finding (set the gradient to zero).</p>
+
+<h3>9.1 The landscape</h3>
+<ul>
+  <li><strong>Unconstrained:</strong> minimize f(x). Gradient descent (slow, robust), Newton (fast, needs Hessian), quasi-Newton (BFGS — builds an approximate Hessian from gradients, the practical workhorse).</li>
+  <li><strong>Constrained:</strong> minimize f(x) subject to g(x)=0 / h(x)≤0. Lagrange multipliers (equality) and KKT conditions (inequality) generalize "gradient = 0." The same multiplier idea as constraint enforcement in FEA (FEA-core deep dive, Part 6).</li>
+  <li><strong>Least squares</strong> (Part 3) is the most common engineering case — Gauss–Newton / Levenberg–Marquardt exploit the sum-of-squares structure.</li>
+</ul>
+
+<h3>9.2 Local vs global, convex vs not</h3>
+<p>Newton-type methods find a <em>local</em> minimum and converge fast near it (quadratically, like root-finding). For convex problems (e.g. the linear-elastic energy — a single bowl, math deep dive Part 9) local = global. For non-convex problems (many engineering design spaces) you need multistart, global methods (genetic algorithms, Bayesian optimization), or domain knowledge to seed a good start. Knowing whether your problem is convex tells you whether a local solver suffices.</p>
+
+<h3>9.3 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>Calibrating a material model, your optimizer gives different parameters depending on the starting guess. What does that tell you, and how do you handle it?</summary><div class="qa-body">Start-dependent results mean the objective (fit error vs parameters) is <strong>non-convex</strong> — multiple local minima — so a local (gradient/Gauss–Newton/Levenberg–Marquardt) optimizer lands in whichever basin it started near. Handling: (1) multistart — run from many initial guesses and keep the best, mapping the basins; (2) use a global method (genetic algorithm, pattern search, Bayesian optimization) to locate the global basin, then refine locally; (3) reduce non-convexity by reparameterizing (fit physically meaningful, well-scaled parameters), adding regularization, or fixing/bounding parameters using physical knowledge; (4) check identifiability — if parameters trade off (a near-flat valley in the objective), the data may not constrain them uniquely, and no optimizer can fix that without more/better data. Reporting the parameter uncertainty (not just a point estimate) is the mature answer — and mirrors the validity-domain discipline from your scaling work.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Synthesis — choosing the right numerical strategy</span></h2>
+<p>The payoff of this module is judgment: given a problem, pick the solver, integration scheme, and time-stepping that fit. Here is the decision logic and synthesis problems.</p>
+
+<h3>10.1 The decision tree</h3>
+<div class="diagram"><pre>
+LINEAR SOLVE (Ku=f)
+ ├─ SPD?  ── yes ─► Cholesky (direct) or CG (iterative)
+ │              └─ large 3D solid / memory-bound ─► CG + AMG preconditioner
+ │              └─ many load cases / 2D / shells ─► direct (factor once)
+ └─ not SPD ─► symmetric-indefinite ─► MINRES / direct
+                nonsymmetric ─► GMRES / BiCGStab (+ preconditioner)
+
+EIGENPROBLEM (Kφ=λMφ)
+ └─ lowest modes ─► Lanczos;  band near σ ─► shift-invert;  verify ─► Sturm
+
+TIME INTEGRATION
+ ├─ short/high-freq/impact/contact ─► explicit (mind CFL: Δt≤h_min/c)
+ └─ structural dynamics / quasi-static ─► implicit (Newmark/HHT)
+
+NONLINEAR (R(u)=0)
+ └─ Newton + consistent tangent;  damp ─► line search;
+     near limit point ─► arc-length;  cost ─► modified/quasi-Newton
+</pre><div class="cap">FIG DD02 — NUMERICAL STRATEGY SELECTION.</div></div>
+
+<h3>10.2 Synthesis problems</h3>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S1</span>Estimate the wall-clock feasibility of a direct solve for a 50-million-DOF 3D solid, and recommend an approach.</summary><div class="qa-body">Direct factorization of a 3D solid costs ~O(n²) operations and ~O(n^{4/3}) storage with good (nested-dissection) ordering. For n=5×10⁷, n² ≈ 2.5×10¹⁵ scaled by constants → order 10¹⁵–10¹⁶ flops; at ~10¹¹–10¹² effective flop/s that's hours-to-impractical, and the factor storage runs to terabytes — well beyond a workstation's RAM, forcing out-of-core (slow) or making it infeasible. Recommendation: use an <strong>iterative</strong> solver — Conjugate Gradient (SPD elasticity) with an algebraic-multigrid preconditioner, which has ~O(n) memory and roughly mesh-independent iteration counts, so it scales to tens of millions of DOFs on reasonable hardware. Also consider whether the model can be reduced (submodeling the hotspot, symmetry, or model-order reduction). The reasoning chain — cost scaling → memory wall → switch to iterative — is the deliverable, not a precise time.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S2</span>A quasi-static problem with severe contact won't converge implicitly. Walk through your options across this module.</summary><div class="qa-body">Implicit Newton struggles with severe contact because contact status changes create sharp nonlinearities and near-singular tangents (Part 2). Options, escalating: (1) improve the implicit solve — smaller load increments (start nearer the root), line search to damp overshoot, a robust contact stabilization, and ensuring the consistent contact tangent is used; (2) add a little viscous/contact damping or stabilization to regularize chattering contact, then verify the artificial energy stays small; (3) use arc-length if instabilities/snap-through are present (Part 2); (4) switch to a <strong>quasi-static explicit</strong> solve — run the slow event explicitly (central difference, Part 8) where the lack of a global solve sidesteps convergence entirely, using mass scaling to keep Δt economical and checking that kinetic/artificial energy ratios stay negligible so the result is still effectively static. The judgment of when to abandon implicit for explicit on a "static" problem is a senior-level call and a strong thing to articulate.</div></details>
+<details class="qa"><summary><span class="lvl p">SYNTHESIS S3</span>Tie this module to the math deep dive: trace "conditioning" through as many numerical decisions as you can.</summary><div class="qa-body">Conditioning κ (math deep dive, Part 6) propagates everywhere: it bounds how round-off (Part 1) and data error inflate into solution error; it makes Cholesky/direct solves lose digits and can mask as a "negative pivot" when definiteness is lost (Part 4); it sets CG's iteration count (~√κ) and is the very thing preconditioners exist to reduce (Part 5); it explains why mesh refinement (κ~h⁻²) both improves discretization error and worsens solver behavior (FEA-core, Parts 6/8); it warns that a small residual ≠ small error in nonlinear Newton convergence checks (Part 2). The unifying message: numerical methods are largely a fight against error amplification, and κ is the amplification factor. Demonstrating that one concept threads through floating point, direct solvers, iterative solvers, and convergence checks shows exactly the integrated understanding interviewers want.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-02</b>If you can derive Newton's quadratic convergence and the CFL limit, explain CG/preconditioning and direct-vs-iterative selection, and prove the Gauss degree-2n−1 result, you have interview-grade numerical-methods command. Next: the <a href="mod-fea-advanced.html">nonlinear &amp; advanced FEA</a> deep dive (built on Newton + time integration here). Quick-reference summary: <a href="mod-numerical.html">MOD-02</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

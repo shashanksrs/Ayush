@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Programming & CS Basics — Ayush Sharma Prep Portal</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">MODULE<b>MOD-09</b></div>
+    <div class="tb-cell">PRIORITY<b>High</b></div>
+    <div class="tb-cell">FLAG<b>ADDED — not in your topic list</b></div>
+    <div class="tb-cell">SCHEDULE<b>Week 10 + Git in Week 1</b></div>
+    <div class="tb-cell">EST. EFFORT<b>~12 h</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Added module <span class="badge flag">ADDED</span></span>
+    <h1>Programming &amp; CS basics</h1>
+    <p>You didn't list this, but every software-adjacent loop screens it: complexity, core data structures, a little design sense, C++ vocabulary, and Git. The goal is "fluent at the working level," not competitive programming.</p>
+  </div>
+</div>
+
+
+
+<a class="deepcard" href="deep-cs.html">
+  <span class="dd-ico">DEEP<br>DIVE</span>
+  <span class="dd-body"><b>Study edition: Programming &amp; CS basics (DD-09)</b>
+  <span>10-part full treatment — complexity &amp; Big-O, data structures, memory &amp; cache, C++ literacy &amp; RAII, pybind11, software engineering &amp; MVC, parallelism. Self-contained.</span></span>
+  <span class="dd-arrow">&rarr;</span>
+</a>
+
+<div class="toc" id="toc"></div>
+
+<h2 id="s1"><span class="secno">§1</span><span class="sec-title">Complexity (Big-O) — the 90-minute version</span></h2>
+<ul>
+  <li>O(·) = growth rate, constants dropped. Ladder to internalize: O(1) → O(log n) → O(n) → O(n log n) → O(n²) → O(n³) → O(2ⁿ). Map each to an engineering example: hash lookup → BVH query → array scan → sort/Delaunay → all-pairs node distances → dense LU → subset enumeration.</li>
+  <li>Rules of thumb interviewers expect: nested loop over the same data ⇒ n²; halving each step ⇒ log n; sort-then-scan ⇒ n log n; amortized analysis exists (Python list append is amortized O(1)).</li>
+  <li>Space complexity counts too (sparse vs dense: O(n) vs O(n²) storage — your 10M-DOF instincts already know this; now say it in O-notation).</li>
+  <li><strong>Practice habit:</strong> state the complexity of every kata you write from now on, out loud.</li>
+</ul>
+
+<h2 id="s2"><span class="secno">§2</span><span class="sec-title">Core data structures</span></h2>
+<table>
+  <tr><th>Structure</th><th>Python form</th><th>Key ops</th><th>Engineering use</th></tr>
+  <tr><td>Dynamic array</td><td>list</td><td>index O(1), append amortized O(1), insert/delete middle O(n)</td><td>Node/element tables</td></tr>
+  <tr><td>Hash map / set</td><td>dict / set</td><td>insert/lookup average O(1)</td><td>node-id → index; duplicate-node detection (hash rounded coords); connectivity inversion</td></tr>
+  <tr><td>Stack / queue / deque</td><td>list / collections.deque</td><td>push/pop O(1)</td><td>DFS front, BFS flood fill (find connected mesh regions!)</td></tr>
+  <tr><td>Heap (priority queue)</td><td>heapq</td><td>push/pop-min O(log n)</td><td>best-first BVH traversal, shortest paths, advancing-front "smallest edge first"</td></tr>
+  <tr><td>Binary search on sorted data</td><td>bisect</td><td>O(log n)</td><td>lookups in monotone tables (S-N interpolation!)</td></tr>
+  <tr><td>Graph (adjacency list)</td><td>dict[node]→list</td><td>BFS/DFS O(V+E)</td><td>a mesh IS a graph: bandwidth reordering, region detection, contact pair search</td></tr>
+  <tr><td>Tree (BVH/octree/KD)</td><td>nested objects / arrays</td><td>query O(log n)</td><td><a href="mod-geometry.html">MOD-05 §7</a></td></tr>
+</table>
+<p><strong>Algorithms to know by name and idea</strong> (implement BFS + binary search at minimum): linear vs binary search; sorting facts (comparison sorts ≥ n log n; Python's sort is Timsort, stable); BFS/DFS; Dijkstra (concept); hashing with collisions (concept). <strong>Skip</strong>: red-black tree internals, dynamic programming grinding — wrong target for these roles; say so confidently if asked why you haven't done 300 LeetCode problems ("I optimized for numerical and geometric computing, the actual job").</p>
+
+<h2 id="s3"><span class="secno">§3</span><span class="sec-title">Design sense for engineering codes</span></h2>
+<ul>
+  <li>Separate <strong>data structures from algorithms from I/O</strong>: a Mesh class that holds arrays; functions assemble(mesh, material), solve(K, f); readers/writers isolated. If you can sketch this architecture for "design a small FEM program," you pass most design questions at this level.</li>
+  <li>Composition over inheritance; small functions; pure functions where possible (testability — hooks into <a href="mod-vv.html">MOD-11</a>); arrays-of-structs vs struct-of-arrays (NumPy pushes you to SoA — say why: vectorization &amp; cache).</li>
+  <li>Know the words: API, refactoring, technical debt, code review, regression test. You'll hear them in every team-fit conversation.</li>
+</ul>
+
+<h2 id="s4"><span class="secno">§4</span><span class="sec-title">C++ awareness (honest, bluff-free)</span></h2>
+<ul>
+  <li>Reality: most CAE kernels/solvers are C++ (performance, control of memory layout); Python is the scripting/glue layer. Teams often hire Python-strong engineers expecting C++ growth — your stance: "reading C++ now, writing Python fluently, ready to ramp."</li>
+  <li>Vocabulary to understand when reading: compiled vs interpreted (and why that's ~10–100× on tight loops), static typing, stack vs heap, pointers/references, RAII (resource cleanup tied to scope), templates (compile-time generics — Eigen's matrices), const-correctness, STL containers (vector ≈ list, map/unordered_map ≈ dict).</li>
+  <li>One honest weekend (optional, Week 11 buffer): compile a 30-line C++ program that fills a vector and sums it; call C from Python via numpy as a concept (know that pybind11 exists — the standard C++↔Python bridge in CAE tooling).</li>
+</ul>
+<div class="saydont"><div class="say"><b>SAY</b>"I don't write C++ yet. I read it well enough to navigate a kernel, I know the memory and performance model conceptually, and my Python numerics are strong — I'd expect to be productive in C++ within a few months on a real codebase."</div><div class="dont"><b>DON'T</b>List C++ on the CV or claim "familiar" — one question about pointers ends the interview's trust.</div></div>
+
+<h2 id="s5"><span class="secno">§5</span><span class="sec-title">Git in one evening (do this Week 1)</span></h2>
+<ul>
+  <li>Concepts: repository, commit (snapshot + message), branch (movable pointer), merge, remote (GitHub). The mental model "a DAG of snapshots" answers most conceptual questions.</li>
+  <li>Commands to actually use for your kata repo: <code>git init / status / add / commit -m / log --oneline / diff / branch / checkout -b / merge / push / pull</code>. Make a private GitHub repo for katas Week 1; commit every session — the history itself becomes interview evidence of 12 weeks of discipline.</li>
+  <li>Be ready for: "how do you collaborate on code?" → feature branches + pull requests + review; "what's a merge conflict?" → overlapping edits, resolved by editing markers and committing. That level suffices.</li>
+</ul>
+
+<h2 id="qa"><span class="secno">§6</span><span class="sec-title">Question bank</span></h2>
+<div class="qa-tools"></div>
+<details class="qa"><summary><span class="lvl b">BASIC</span>Why is dict lookup O(1) and when does it degrade?</summary><div class="qa-body">Keys are hashed to bucket indices — direct jump, no scan. Degrades with pathological collisions (adversarial keys, bad __hash__) toward O(n), and requires hashable (immutable) keys. Engineering twist they may probe: floating-point coordinates as dict keys is dangerous (exact-equality semantics) — round/quantize to a tolerance grid first, and acknowledge the tolerance subtleties from <a href="mod-geometry.html">geometry</a>.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>Find all duplicate nodes (within 1e-6) among 5M nodes. Design it.</summary><div class="qa-body">All-pairs is O(n²)=2.5×10¹³ — dead. Spatial hashing: quantize coordinates to a grid of cell size = tolerance, hash cell index → node list; duplicates must share a cell or one of 26 neighbors ⇒ compare only within neighborhoods: O(n) expected. Edge cases to volunteer: points straddling cell boundaries (hence neighbor check), tolerance semantics (chains of pairwise-close nodes — union-find to cluster), memory (~hundreds of MB, fine). Alternative: sort by x then sweep (O(n log n)). This exact question appears constantly in mesh-tooling interviews.</div></details>
+<details class="qa"><summary><span class="lvl i">INTERMED</span>How would you find connected regions in a mesh (e.g., separate bodies)?</summary><div class="qa-body">Model the mesh as a graph: elements are vertices, shared faces/edges are edges (build via a dict keyed on sorted face node-tuples — O(total faces)). Then BFS/DFS flood fill: unvisited element seeds a new region, traverse neighbors. O(V+E) total. Applications you can cite: detecting accidentally disconnected bodies before a solve (the "why is my model flying away" rigid-body-mode bug from <a href="mod-math.html">MOD-01</a>), contact-pair candidate reduction, debugging imported geometry.</div></details>
+<details class="qa"><summary><span class="lvl a">ADVANCED</span>Why is the same algorithm often 50× faster in C++ than pure Python, and why does NumPy close most of the gap?</summary><div class="qa-body">Pure Python: every operation is a dynamically dispatched object method with boxing/refcounting; interpreter overhead per element dominates. C++: compiled to machine code, static types, contiguous memory, vectorization (SIMD) and cache-friendly loops. NumPy closes the gap by moving the inner loop into compiled C operating on contiguous typed buffers — one Python call amortized over millions of elements. Remaining gap cases: algorithms that can't vectorize (data-dependent branching, sequential dependencies — e.g., advancing-front meshing), where numba/Cython/C++ re-enter. This answer demonstrates you understand the two-language structure of every CAE codebase you'd be joining.</div></details>
+
+<h2 id="links"><span class="secno">§7</span><span class="sec-title">Cross-links &amp; references</span></h2>
+<ul>
+  <li>Pairs with <a href="mod-python.html">Python</a> (katas apply these structures) and <a href="mod-geometry.html">Geometry §7</a> (trees). Testing vocabulary continues in <a href="mod-vv.html">V&amp;V</a>.</li>
+  <li>Resources: Pro Git book (free, ch. 1–3); "Problem Solving with Algorithms and Data Structures using Python" (free online); CS50x lectures for gaps. Links on <a href="resources.html">resources</a>.</li>
+</ul>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

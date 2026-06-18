@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FEA Core — Deep Dive (Study Edition)</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside id="sidebar"></aside>
+<main id="main">
+
+<div class="titleblock">
+  <div class="tb-top">
+    <div class="tb-cell">DEEP DIVE<b>DD-03 · from MOD-03</b></div>
+    <div class="tb-cell">PRIORITY<b>Critical</b></div>
+    <div class="tb-cell">LENGTH<b>10 parts · self-contained</b></div>
+    <div class="tb-cell">STUDY TIME<b>~15–18 h active</b></div>
+  </div>
+  <div class="tb-main">
+    <span class="eyebrow">Study edition — learn it all here</span>
+    <h1>Mathematical FEA — core deep dive</h1>
+    <p>The complete derivation of the finite element method from physics to a solvable linear system, plus the element theory, integration, assembly, pathologies, and convergence analysis that interviewers probe. Picks up where the <a href="deep-math.html">math deep dive</a> (Part 9, Ritz method) ends. Study only this for FEA-core depth.</p>
+  </div>
+</div>
+
+<div class="note"><b>PREREQUISITE</b>This builds directly on the math deep dive: weak forms (DD-01 Part 7), energy minimization/Ritz (DD-01 Part 9), SPD matrices (DD-01 Part 4), and conditioning (DD-01 Part 6). If those are shaky, study them first — the payoff compounds here.</div>
+
+<div class="toc" id="toc"></div>
+
+<!-- PART 1 -->
+<h2 id="p1"><span class="secno">PART 1/10</span><span class="sec-title">From strong form to weak form — the 1D bar, in full</span></h2>
+<p>Every FEA conversation can start from the 1D bar. Master this derivation so completely you can produce it on a whiteboard in four minutes — it demonstrates you understand FEM rather than just operate software.</p>
+
+<h3>1.1 The strong form</h3>
+<p>An axially loaded bar, cross-section area A, modulus E, distributed load q(x) per unit length. Equilibrium of a slice gives:</p>
+<div class="formula">−(EA u′(x))′ = q(x) on (0,L), with u(0)=0 (fixed) and EA u′(L)=P (end force)</div>
+<p>"Strong form" because it demands u be twice-differentiable and the equation hold at every point. Real loads (point forces, material jumps) violate that smoothness — motivating the weak form.</p>
+
+<h3>1.2 Weak form via weighted residual</h3>
+<ol class="deriv">
+  <li>Multiply the residual by a test (weight) function v with v(0)=0, integrate over the bar: −∫₀ᴸ (EA u′)′ v dx = ∫₀ᴸ q v dx.</li>
+  <li>Integrate by parts (shift a derivative onto v): ∫₀ᴸ EA u′ v′ dx − [EA u′ v]₀ᴸ = ∫₀ᴸ q v dx.</li>
+  <li>Apply BCs to the boundary term: at x=0, v=0 kills it; at x=L, EA u′(L)=P. So [EA u′ v]₀ᴸ = P v(L).</li>
+  <li><strong>Weak form:</strong> find u (with u(0)=0) such that ∫₀ᴸ EA u′ v′ dx = ∫₀ᴸ q v dx + P v(L) for all admissible v.</li>
+</ol>
+<div class="keyres">The weak form needs only first derivatives of u and v (not second) — so it admits the C⁰, piecewise-linear functions FEM uses. The bilinear form a(u,v)=∫EA u′v′ dx is symmetric, which makes the stiffness matrix symmetric.</div>
+
+<h3>1.3 Discretize: shape functions and the element stiffness</h3>
+<p>Split [0,L] into elements; on each, approximate u by linear interpolation between the two end-node values using shape functions N₁(ξ)=1−ξ/L_e, N₂(ξ)=ξ/L_e. Then u_e′ is constant and:</p>
+<div class="formula">k_e = ∫₀^{L_e} EA (N′)ᵀ(N′) dx = (EA/L_e) [ [1, −1], [−1, 1] ]</div>
+<p>Derivation: N′ = (1/L_e)[−1, 1], so (N′)ᵀN′ = (1/L_e²)[[1,−1],[−1,1]]; integrate the constant over length L_e and multiply by EA. This 2×2 is the spring stiffness EA/L — FEM reproduces elementary mechanics for the simplest element, a reassuring sanity check.</p>
+
+<h3>1.4 Practice — Part 1</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.1</span>Why does the weak form require less smoothness than the strong form, and why does that matter physically?</summary><div class="qa-body">Integration by parts moved one derivative from u onto the test function v, so the weak form contains only first derivatives of u (it needs u to be C⁰ with square-integrable first derivative — H¹), whereas the strong form's (EA u′)′ needs u to be twice differentiable (C¹ at least). This matters because real solutions aren't that smooth: at a point load the axial force is discontinuous (u′ has a kink), at a material interface E jumps, at a re-entrant corner stress is singular. The weak form accommodates all of these; the strong form formally does not. FEM's piecewise-linear basis is exactly C⁰ (kinked at nodes) — admissible in the weak form, inadmissible in the strong form. This is the mathematical reason FEM works on real engineering geometry.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 1.2</span>Derive the consistent nodal load vector for a uniform distributed load q on a linear bar element, and contrast with "lumping."</summary><div class="qa-body">The consistent load is fᵢ=∫₀^{L_e} q Nᵢ dx. With N₁=1−ξ/L_e, N₂=ξ/L_e and constant q: f₁=q∫(1−ξ/L_e)dξ=qL_e/2, f₂=qL_e/2. So consistent and lumped happen to coincide for the linear bar (half the total load to each node). For higher-order elements they differ: e.g. a quadratic element's consistent loads put 1/6, 2/3, 1/6 of the load at end, mid, end nodes — not the naive 1/3 each. Lumping (ad-hoc equal split) is simpler but loses accuracy and can mis-order; consistent loads come from the same shape-function integrals as the stiffness, preserving the variational consistency and convergence rate. Use consistent loads unless a specific scheme (e.g. explicit dynamics mass lumping) calls for lumping.</div></details>
+
+<!-- PART 2 -->
+<h2 id="p2"><span class="secno">PART 2/10</span><span class="sec-title">3D elasticity weak form, Galerkin &amp; well-posedness</span></h2>
+<p>Generalize from the bar to a 3D solid, introduce the Galerkin choice, and state the theorems that guarantee the method is mathematically sound.</p>
+
+<h3>2.1 The 3D weak form (principle of virtual work)</h3>
+<p>Strong form: ∇·σ + b = 0 in Ω, with u = ū on Γ_u (displacement BC) and σ·n = t̄ on Γ_t (traction BC). Multiply by a virtual displacement v (v=0 on Γ_u), integrate, apply the divergence-theorem identity from the math deep dive (Part 7):</p>
+<div class="formula">∫_Ω ε(v) : σ(u) dΩ = ∫_Ω v·b dΩ + ∫_{Γ_t} v·t̄ dΓ &nbsp;&nbsp;∀ admissible v</div>
+<p>Read it as <strong>virtual work</strong>: internal virtual work (left) = external virtual work of body forces and tractions (right). With σ = C:ε(u), the left side becomes the symmetric bilinear form a(u,v)=∫ ε(v):C:ε(u) dΩ.</p>
+
+<h3>2.2 Galerkin: test space = trial space</h3>
+<p>The <strong>Galerkin method</strong> chooses the test functions from the <em>same</em> finite-dimensional space as the trial solution (both built from the shape functions). This is what makes the discrete stiffness symmetric (when a(·,·) is symmetric) and gives the best-approximation property. (Petrov–Galerkin uses different spaces — needed for convection-dominated problems, not standard structural FEA.)</p>
+
+<h3>2.3 Discrete form</h3>
+<p>With u_h = Σ Nᵢ uᵢ and the strain–displacement operator B (so ε = B u_e), the element stiffness and the assembled system are:</p>
+<div class="formula">k_e = ∫_{Ω_e} Bᵀ C B dΩ, &nbsp; f_e = ∫_{Ω_e} Nᵀ b dΩ + ∫_{Γ_t∩∂Ω_e} Nᵀ t̄ dΓ, &nbsp; K u = f</div>
+<p>The B-matrix holds derivatives of shape functions (it differentiates the displacement interpolation into strains); C is the material matrix. We compute B and the integral in Parts 3–5.</p>
+
+<h3>2.4 Why the method is well-posed</h3>
+<div class="keyres thm"><strong>Lax–Milgram:</strong> if the bilinear form a(u,v) is bounded (continuous) and <strong>coercive</strong> (a(v,v) ≥ α‖v‖² for some α&gt;0), the weak problem has a unique solution depending continuously on the data. Coercivity is exactly "enough boundary conditions to prevent rigid-body motion" — without it, a(v,v)=0 for rigid-body v and the solution isn't unique (the semidefinite-K situation from the math deep dive).</div>
+<div class="keyres thm"><strong>Céa's lemma:</strong> the Galerkin solution u_h is quasi-optimal — ‖u − u_h‖ ≤ (C/α) · min over the subspace of ‖u − v_h‖. In words: the FE solution is within a constant of the <em>best possible</em> approximation the mesh can provide. Refining the mesh shrinks that "best possible" error, and Céa guarantees the actual error follows it down — the theoretical basis of convergence (Part 8).</div>
+
+<h3>2.5 Practice — Part 2</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.1</span>What does coercivity correspond to physically, and what happens to the FE problem when it fails?</summary><div class="qa-body">Coercivity a(v,v)≥α‖v‖² says every admissible displacement field stores strain energy proportional to its size — the structure resists all deformations. It fails when rigid-body modes are admissible (not constrained): for such v, a(v,v)=strain energy=0 while ‖v‖≠0, so no α works. Consequences: the stiffness matrix is only positive semidefinite (singular), Lax–Milgram doesn't apply, the solution is non-unique (any rigid-body motion can be added), and the solver fails with a singular/negative-pivot error. The fix is the physical one — apply boundary conditions that remove all rigid-body modes (or use inertia relief), restoring coercivity and a unique solution. This is the variational-analysis version of "constrain 6 DOFs in 3D."</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 2.2</span>Céa's lemma says the FE error is within a constant of the best approximation. Why is that such a powerful statement?</summary><div class="qa-body">Because it decouples two hard questions. The hard <em>numerical</em> question ("how accurate is my specific Galerkin solution?") is reduced to a pure <em>approximation-theory</em> question ("how well can piecewise polynomials of this order on this mesh approximate the true solution?"). The latter has known answers: interpolation error for degree-p polynomials on size-h elements scales like h^p in the energy norm (for smooth solutions). So Céa instantly yields convergence rates (Part 8) without re-analyzing the PDE — you just need the interpolation estimate. It also tells you the two ways to reduce error: smaller h (refine) or higher p (richer elements), and that nothing about the Galerkin process itself spoils the achievable accuracy.</div></details>
+
+<!-- PART 3 -->
+<h2 id="p3"><span class="secno">PART 3/10</span><span class="sec-title">Shape functions &amp; element families</span></h2>
+<p>Shape functions are the basis of the discrete space; their properties determine accuracy, and the choice of element family is a daily modeling decision.</p>
+
+<h3>3.1 Required properties</h3>
+<ul>
+  <li><strong>Kronecker delta:</strong> Nᵢ(x_j)=δᵢⱼ — each shape function is 1 at its own node, 0 at others. This makes nodal coefficients equal to nodal displacement values (interpolatory basis).</li>
+  <li><strong>Partition of unity:</strong> Σ Nᵢ(x) = 1 everywhere — the element can represent a constant field (rigid translation) exactly. Essential for convergence.</li>
+  <li><strong>Completeness:</strong> the shape functions can reproduce all polynomials up to the required order (at minimum, constants and linears → constant strain). This guarantees the patch test passes (Part 8).</li>
+  <li><strong>C⁰ continuity</strong> across element boundaries (displacement continuous; standard for solid elements). Plate/shell theories may demand C¹ — a source of element complexity.</li>
+</ul>
+
+<h3>3.2 The common families</h3>
+<table>
+  <tr><th>Element</th><th>Nodes</th><th>Strain field</th><th>Use / caution</th></tr>
+  <tr><td>2-node bar / 3-node CST (tri)</td><td>2 / 3</td><td>Constant</td><td>Cheap; CST over-stiff in bending — avoid for stress gradients</td></tr>
+  <tr><td>4-node quad / 8-node hex</td><td>4 / 8</td><td>Bilinear/trilinear</td><td>Workhorse; watch shear/volumetric locking, hourglassing (Part 7)</td></tr>
+  <tr><td>6-node tri / 10-node tet (TET10)</td><td>6 / 10</td><td>Linear strain</td><td>Good stress accuracy on complex geometry; your transition-fill default</td></tr>
+  <tr><td>8-node quad / 20-node hex</td><td>8 / 20</td><td>Quadratic</td><td>Best accuracy per DOF for smooth stress; curved edges via isoparametric mapping</td></tr>
+  <tr><td>4-node linear tet (TET4)</td><td>4</td><td>Constant</td><td><span class="badge C">DANGER</span> over-stiff, volumetric locking in plasticity — avoid in stress hotspots</td></tr>
+</table>
+
+<h3>3.3 Why TET4 is dangerous and TET10 fixes it</h3>
+<p>A linear tetrahedron has a <em>constant</em> strain field (like the CST): it cannot represent the linear strain variation of bending without many elements, so it's artificially stiff, and in near-incompressible regimes (metal plasticity, ν→0.5) it volumetrically locks (Part 7). The quadratic TET10 has a linear strain field, captures gradients and bending well, and resists locking far better — which is why production practice uses hex or TET10 in hotspots and reserves TET4 (if ever) for filler far from stress concentrations.</p>
+
+<h3>3.4 Practice — Part 3</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.1</span>Prove that partition of unity (ΣNᵢ=1) is necessary for an element to represent rigid-body translation.</summary><div class="qa-body">A rigid translation gives every node the same displacement value c. The interpolated field is u_h(x)=ΣNᵢ(x)·c = c·ΣNᵢ(x). For this to equal the exact constant field c everywhere (zero strain, as a rigid translation must produce), we need ΣNᵢ(x)=1 at all x. If ΣNᵢ≠1, a rigid translation would produce a spatially varying u_h and hence spurious strain/stress — the element would "resist" being moved without deformation, which is non-physical and breaks convergence. Hence partition of unity is exactly the condition for exact representation of constant fields, the lowest rung of completeness and a prerequisite for passing the patch test (Part 8).</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 3.2</span>For the same number of DOFs, when do quadratic elements beat linear ones, and when not?</summary><div class="qa-body">Quadratic wins when the solution is smooth and you care about stress (a derivative quantity): quadratic elements give one order higher convergence (stress ~h² vs ~h for linear) and represent curved geometry properly via isoparametric mapping, so for smooth stress fields they deliver more accuracy per DOF. They lose or tie when: (1) the solution is singular (sharp corner, crack) — neither converges in pointwise stress, and the extra DOFs are wasted; (2) explicit dynamics — quadratic elements have awkward lumped-mass and tiny stable timesteps, so linear elements dominate crash/impact; (3) large-deformation contact — mid-side nodes complicate contact and can reduce robustness. So the rule is "quadratic for smooth implicit stress analysis; linear for explicit/contact/singular-dominated."</div></details>
+
+<!-- PART 4 -->
+<h2 id="p4"><span class="secno">PART 4/10</span><span class="sec-title">Isoparametric mapping &amp; the Jacobian</span></h2>
+<p>Real elements are distorted and curved; isoparametric mapping handles this by working in a fixed parent element and mapping to physical space. The Jacobian of that map is central to accuracy and validity.</p>
+
+<h3>4.1 The isoparametric idea</h3>
+<div class="keyres def">Use the <em>same</em> shape functions to interpolate geometry and the field: x(ξ) = Σ Nᵢ(ξ) xᵢ and u(ξ) = Σ Nᵢ(ξ) uᵢ. Computations are done on a simple parent element (e.g. the bi-unit square ξ,η ∈ [−1,1]) and mapped to the actual distorted/curved element.</div>
+<p>This is the trick that made general FEA practical: one set of formulas handles arbitrarily shaped, curved-edge elements.</p>
+
+<h3>4.2 The Jacobian</h3>
+<p>The map x(ξ) has Jacobian J = ∂x/∂ξ (a 2×2 or 3×3 matrix). Two roles:</p>
+<ul>
+  <li><strong>Derivatives:</strong> shape-function derivatives in physical coordinates need the chain rule: ∂N/∂x = J⁻¹ ∂N/∂ξ. This builds the B-matrix.</li>
+  <li><strong>Integration measure:</strong> dΩ = det(J) dξ. So every element integral carries a det(J) weight: k_e = ∫ Bᵀ C B det(J) dξ over the parent domain.</li>
+</ul>
+<div class="keyres">det(J) must be positive everywhere in the element. det(J) ≤ 0 means the element is folded/inverted — the map is non-invertible, J⁻¹ blows up, and integrals are meaningless. This is why the <strong>scaled Jacobian</strong> (min det J over corners, normalized by the ideal) is the primary mesh-validity metric: it directly measures whether the mapping is sound.</div>
+
+<h3>4.3 Distortion and accuracy</h3>
+<p>Even with det(J) &gt; 0, distortion degrades accuracy: a non-affine map (curved or skewed element) means the interpolation can no longer reproduce polynomials in physical coordinates exactly, so completeness degrades and interpolation constants inflate. Practical thresholds (scaled Jacobian floors ~0.2–0.3, aspect-ratio limits) exist because of this. Highly distorted elements near stress concentrations are a common cause of "my refined mesh gave worse stress."</p>
+
+<h3>4.4 The quarter-point element — distortion harnessed deliberately</h3>
+<p>Crack-tip stress fields are singular like 1/√r. By moving the mid-side node of a quadratic element to the <em>quarter point</em> (¼ of the edge from the tip), the isoparametric map develops exactly a 1/√r strain singularity — reproducing the crack-tip field with standard elements. This is how stress-intensity factors are extracted in production fracture analysis (it underlies your FRANC3D work). The same Jacobian machinery that you avoid distorting elsewhere is here distorted on purpose.</p>
+
+<h3>4.5 Practice — Part 4</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.1</span>Explain precisely why det(J) appears in every element integral, and what a near-zero det(J) does numerically.</summary><div class="qa-body">Element integrals are evaluated by mapping to the parent element: ∫_{Ω_e} f(x) dΩ = ∫_{parent} f(x(ξ)) det(J) dξ. The det(J) is the standard change-of-variables Jacobian factor — it accounts for how parent-space volume dξ stretches into physical-space volume dΩ under the mapping. A near-zero det(J) means a region of the physical element collapses to near-zero volume (a sliver/degenerate shape): the integrand is multiplied by ~0 there (under-weighting that material), while J⁻¹ in the B-matrix derivatives blows up (∂N/∂x=J⁻¹∂N/∂ξ becomes huge), producing enormous spurious strains and a near-singular element stiffness. The result is inflated local error and damaged conditioning — which is exactly why meshers floor the scaled Jacobian.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 4.2</span>How does moving a mid-side node to the quarter point create a 1/√r singularity?</summary><div class="qa-body">In a quadratic isoparametric element the physical coordinate along an edge is a quadratic function of the parent coordinate ξ. With the mid-node centered, that map is roughly linear (r ∝ ξ). Moving the mid-node to the quarter point makes the geometry map r ∝ (1+ξ)² near the tip, so ξ ∝ √r. The displacement field is also quadratic in ξ, hence in √r, so strains (derivatives) go like 1/√r — precisely the linear-elastic crack-tip singularity. Thus a standard quadratic element, merely by relocating one node, reproduces the exact asymptotic field, letting you compute stress-intensity factors accurately without special crack elements. It's a beautiful exploitation of the isoparametric Jacobian and a strong point to make given your fracture experience.</div></details>
+
+<!-- PART 5 -->
+<h2 id="p5"><span class="secno">PART 5/10</span><span class="sec-title">Numerical integration in FEA</span></h2>
+<p>Element matrices are integrals evaluated by Gaussian quadrature. The number of integration points is not a minor setting — it controls accuracy, locking, and hourglassing.</p>
+
+<h3>5.1 Gauss quadrature</h3>
+<div class="keyres">An n-point Gauss rule integrates polynomials up to degree 2n−1 exactly using optimally placed points and weights. In 2D/3D it's applied per direction (tensor product): 2×2 in a quad, 2×2×2 in a hex.</div>
+<p>Derivation of the 2-point rule (do this once): seek ∫₋₁¹ f dξ ≈ w₁f(ξ₁)+w₂f(ξ₂). By symmetry ξ₂=−ξ₁, w₁=w₂=w. Match exactness for 1 and ξ²: 2w=2 ⇒ w=1; 2wξ₁²=2/3 ⇒ ξ₁=1/√3. Odd powers integrate to zero by symmetry, so the rule is exact to degree 3 = 2·2−1. ✓</p>
+
+<h3>5.2 Full vs reduced integration</h3>
+<ul>
+  <li><strong>Full integration:</strong> enough points to integrate the stiffness exactly for an undistorted element. Robust but can be over-stiff (shear/volumetric locking — Part 7).</li>
+  <li><strong>Reduced integration:</strong> one fewer point per direction. Cheaper, <em>relieves locking</em> (a major reason to use it — it under-constrains the spurious stiffness), but introduces <strong>zero-energy hourglass modes</strong> that must be controlled.</li>
+  <li><strong>Selective reduced integration:</strong> integrate the troublesome (volumetric) part with reduced order and the rest fully — the targeted cure (Part 7).</li>
+</ul>
+
+<h3>5.3 Why stresses are most accurate at integration points</h3>
+<p>Stresses computed at the Gauss points (specifically the reduced-integration points, the "Barlow points") are <em>superconvergent</em> — one order more accurate than elsewhere in the element. That's why solvers compute stress at integration points and then extrapolate to nodes; nodal-averaged stresses inherit this accuracy plus an averaging that smooths inter-element jumps (themselves an error indicator — Part 8).</p>
+
+<h3>5.4 Practice — Part 5</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.1</span>How many Gauss points (per direction) exactly integrate the stiffness of an undistorted quadratic (8-node) quad, and why might you deliberately use fewer?</summary><div class="qa-body">The stiffness integrand BᵀCB for a quadratic element involves products of first derivatives of quadratic shape functions → up to degree-2 polynomials per direction in ξ,η for the strain terms, and the integrand reaches roughly degree 4 in each direction once squared, so 3 points per direction (exact to degree 5) fully integrate it on an undistorted element → 3×3. You might deliberately use 2×2 (reduced) to relieve shear locking in bending-dominated problems and to cut cost, accepting that you must control the hourglass modes reduced integration introduces. The tradeoff — accuracy/robustness of full vs locking-relief/cost of reduced — is exactly what "fully integrated vs reduced integration" element options expose, and knowing the point counts shows real depth.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 5.2</span>Where should you sample stress for best accuracy, and why not at the nodes directly?</summary><div class="qa-body">Sample at the (reduced) Gauss/Barlow points, where stresses are superconvergent — typically one order more accurate than the average element accuracy, because at those points the interpolation error of the derivative happens to be minimal. Nodes, especially corners, are the <em>worst</em> places: stresses there are extrapolated and inter-element discontinuous, so raw nodal stresses are noisy. Production post-processing computes stress at integration points, extrapolates to nodes, and averages across elements sharing a node — the averaging smooths discontinuities (and the size of those discontinuities is itself a discretization-error indicator, Part 8). For singular regions even this fails to converge, so you switch to nominal-stress-plus-Kt or fracture parameters.</div></details>
+
+<!-- PART 6 -->
+<h2 id="p6"><span class="secno">PART 6/10</span><span class="sec-title">Assembly &amp; boundary conditions</span></h2>
+<p>Element matrices become a global system by assembly; boundary conditions then make it solvable. The three ways to impose constraints recur throughout FEA (including contact).</p>
+
+<h3>6.1 Assembly = scatter-add</h3>
+<p>Each element's local DOFs map to global DOF numbers via the connectivity. Assembly adds each element's k_e and f_e entries into the global K and f at those global indices ("gather element data, compute k_e, scatter-add into global"). The result is sparse (each node couples only to its neighbors) and is stored in compressed formats (CSR) — the data-structure side is in the CS/Python deep dives.</p>
+
+<h3>6.2 Three ways to impose displacement (Dirichlet) BCs</h3>
+<table>
+  <tr><th>Method</th><th>How</th><th>Pros / cons</th></tr>
+  <tr><td>Elimination</td><td>Remove constrained DOFs; move known values to the RHS</td><td>Exact, smaller system; bookkeeping/reindexing effort</td></tr>
+  <tr><td>Penalty</td><td>Add a large stiffness k_p on the constrained DOF, RHS k_p·ū</td><td>Trivial to code; approximate; damages conditioning if k_p too large</td></tr>
+  <tr><td>Lagrange multiplier</td><td>Add the constraint as an extra equation with a multiplier (the reaction)</td><td>Exact, gives reaction directly; enlarges system, makes it indefinite (saddle point)</td></tr>
+</table>
+<p>This trichotomy is worth memorizing because it reappears for multi-point constraints (MPCs/ties) and for <strong>contact enforcement</strong> (penalty vs Lagrange vs augmented Lagrange) in the nonlinear deep dive.</p>
+
+<h3>6.3 Natural (traction) BCs need no special treatment</h3>
+<p>As shown in Part 2 and the math deep dive, traction BCs appear automatically in the weak form's boundary term as load contributions. An unloaded boundary is traction-free by default. You only ever explicitly handle the <em>essential</em> (displacement) constraints.</p>
+
+<h3>6.4 Practice — Part 6</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.1</span>You impose a fixed BC with the penalty method and get a slightly nonzero displacement at that node plus a conditioning warning. Explain and propose fixes.</summary><div class="qa-body">The penalty method enforces ū by adding a large stiffness k_p; the constraint is satisfied only approximately (residual ~ applied force / k_p), so a tiny nonzero displacement remains — bigger if k_p is too small. Pushing k_p very high reduces that error but spikes the condition number (huge stiffness contrast between the penalized DOF and the rest), causing the warning and possible solver inaccuracy (math deep dive, conditioning). Fixes: choose k_p ~ (a few orders above the local diagonal stiffness) to balance constraint accuracy against conditioning; or switch to elimination (exact, no conditioning penalty) or Lagrange multipliers (exact, and you get the reaction force directly, at the cost of an indefinite larger system). The "right" k_p tradeoff is the same dial as contact penalty stiffness.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 6.2</span>Two tied dissimilar meshes show a stress discontinuity across the tie. Is the model wrong?</summary><div class="qa-body">Not necessarily — a tie/MPC enforces displacement compatibility across the interface but not stress continuity, and dissimilar meshes interpolate the transferred field differently on each side, so some stress jump at the tie is expected (it's an interpolation artifact, not a physics error). It becomes a problem if the jump is large in a region of interest. Checks/fixes: ensure the tie type is appropriate (surface-to-surface/mortar transfers stress more smoothly than node-to-surface), refine both meshes near the interface to reduce the interpolation mismatch, move the tie away from stress concentrations, and confirm the tie isn't over-constraining (introducing spurious stiffness). If after refinement the jump shrinks and the region of interest is unaffected, the model is acceptable; quantify it rather than ignore it.</div></details>
+
+<!-- PART 7 -->
+<h2 id="p7"><span class="secno">PART 7/10</span><span class="sec-title">Element pathologies — locking &amp; hourglassing in depth</span></h2>
+<p>These numerical diseases produce wrong answers that <em>look</em> plausible. Recognizing and curing them is core FEA competence and frequent interview material.</p>
+
+<h3>7.1 Shear locking</h3>
+<p><strong>Mechanism:</strong> fully-integrated low-order elements cannot represent pure bending without generating spurious (parasitic) shear strain. In pure bending the element should have zero transverse shear, but a bilinear element's kinematics force a fictitious shear term that absorbs energy, making the element artificially stiff — dramatically so as aspect ratio increases (thin elements lock harder).</p>
+<p><strong>Cures:</strong> reduced/selective integration (don't integrate the spurious shear term fully), incompatible/enhanced-assumed-strain modes, assumed natural strain (ANS/MITC for shells), or simply quadratic elements.</p>
+
+<h3>7.2 Volumetric locking</h3>
+<p><strong>Mechanism:</strong> in near-incompressible regimes (ν→0.5, or metal plasticity which flows at constant volume), the incompressibility constraint (zero volumetric strain) is imposed at every integration point. Low-order elements have too few DOFs to satisfy that many constraints while still deforming, so they over-constrain — spurious stiffness and checkerboard pressure fields. TET4 is the worst offender; this is why it's banned in plastic hotspots.</p>
+<p><strong>Cures:</strong> selective reduced integration on the volumetric term, B-bar method, mixed displacement–pressure (u-p) formulations, and avoiding linear simplices in incompressible zones.</p>
+
+<h3>7.3 Hourglassing</h3>
+<p><strong>Mechanism:</strong> reduced integration creates <em>zero-energy modes</em> — deformation patterns (the "hourglass" zig-zag) that produce no strain at the single integration point, so they cost no energy and can grow without resistance, polluting the solution with a checkerboard pattern.</p>
+<p><strong>Detection:</strong> visible zig-zag/checkerboard in displacement or stress at element scale; monitor <em>hourglass energy</em> — it should stay below a few percent of internal energy. <strong>Cure:</strong> hourglass stiffness/viscous control, enhanced element formulations, or full integration where bending dominates.</p>
+
+<div class="keyres">All three are <em>numerical artifacts</em>, not physics: shear locking and volumetric locking make the model too stiff (under-predict deformation); hourglassing adds spurious zero-energy flexibility (checkerboard noise). The unifying cause is a mismatch between the element's polynomial kinematics and the constraints the physics imposes.</div>
+
+<h3>7.4 Practice — Part 7</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.1</span>A thin cantilever modeled with one layer of fully-integrated linear hex elements deflects far less than beam theory predicts. Diagnose and fix.</summary><div class="qa-body">This is classic shear locking. A single layer of fully-integrated linear (trilinear) hexes in bending cannot represent the pure-bending kinematics without parasitic shear strain, which absorbs energy and makes the element grossly over-stiff — worse as the element aspect ratio (length/thickness) grows, exactly the thin-cantilever case. Fixes, in order of typical preference: (1) use reduced or selective-reduced-integration elements (with hourglass control), or enhanced-assumed-strain/incompatible-mode elements designed to bend; (2) use quadratic elements, which bend correctly; (3) use several elements through the thickness if you must keep linear full integration (expensive). Verify by checking the deflection now matches beam theory and that, if reduced integration is used, hourglass energy stays negligible.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 7.2</span>After switching to reduced integration to cure locking, your stress field shows a checkerboard pattern. What happened and what do you do?</summary><div class="qa-body">Reduced integration introduced zero-energy hourglass modes that have now activated, producing the checkerboard. Confirm by checking the hourglass (artificial) energy — if it's more than a few percent of the internal energy, the hourglassing is corrupting results. Remedies: enable/strengthen hourglass control (stiffness- or viscous-based) that most codes provide for reduced-integration elements; switch to enhanced-strain elements that resist locking <em>without</em> reduced integration; use selective reduced integration (reduce only the locking term, keep the rest full) so no spurious mode appears; or refine the mesh (hourglass modes are less excitable with more elements). Re-check that hourglass energy is negligible and the checkerboard is gone after the fix.</div></details>
+
+<!-- PART 8 -->
+<h2 id="p8"><span class="secno">PART 8/10</span><span class="sec-title">Convergence theory, the patch test &amp; error estimation</span></h2>
+<p>How do you know the answer is right? Convergence theory gives rates; the patch test checks consistency; error estimators tell you where to refine.</p>
+
+<h3>8.1 A priori convergence rates</h3>
+<div class="keyres thm">For a smooth solution and degree-p elements of size h: error in the <strong>energy norm</strong> scales like O(h^p), and in the <strong>L² displacement norm</strong> like O(h^{p+1}) (Aubin–Nitsche duality). Stress (a derivative) converges one order below displacement: O(h^p).</div>
+<p>So linear elements (p=1) give O(h) energy/stress and O(h²) displacement; quadratic (p=2) give O(h²) stress and O(h³) displacement. These are the slopes your convergence plots <em>should</em> show on a log–log error-vs-h graph; a wrong slope signals a bug or a violated assumption (singularity, under-integration, curved-boundary error — see the V&amp;V deep dive).</p>
+
+<h3>8.2 The patch test</h3>
+<p>Impose, on an arbitrary distorted patch of elements, nodal displacements consistent with a constant-strain field. A correct element must reproduce that constant stress/strain <em>exactly</em>. Passing the patch test certifies consistency (completeness + compatibility) and, with stability, implies convergence. It's the canonical element-verification ritual — quick to run and decisive.</p>
+
+<h3>8.3 Singularities — where convergence dies</h3>
+<p>At a sharp re-entrant corner or crack tip, the exact elastic stress is infinite (singular). Refining the mesh makes the computed peak stress climb without bound — it's chasing infinity, not converging. This is not a meshing failure; it's the model. Responses: model the true fillet radius, or assess via fracture mechanics (K, J) or nominal stress with a concentration factor — never report the singular peak. Recognizing a singularity vs a convergence problem is a key judgment.</p>
+
+<h3>8.4 Error estimation &amp; adaptivity</h3>
+<p>The discontinuity in stress between adjacent elements (the exact solution has continuous stress; the FE one doesn't) is a computable error indicator — the basis of <strong>Zienkiewicz–Zhu (ZZ) recovery</strong>: build a smoothed stress field and measure how far the raw FE stress deviates from it. Large local indicators flag where to refine (adaptive h-refinement), concentrating DOFs where they buy the most accuracy — Part 9's "refine where it matters."</p>
+
+<h3>8.5 Practice — Part 8</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.1</span>You run three meshes and plot log(error) vs log(h) for linear elements, expecting slope 2 in displacement but getting 1.4. List the likely causes.</summary><div class="qa-body">A reduced convergence rate means an assumption of the O(h²) theory is violated. Likely causes, roughly in order: (1) the solution isn't smooth — a singularity (re-entrant corner, crack, point load) caps the global rate; measure the error in a region excluding it, or use graded meshes. (2) Not yet in the asymptotic range — meshes too coarse; refine further. (3) A first-order error source pollutes: curved boundary approximated by straight element edges (geometry error is O(h) for linear edges), under-integration (quadrature error), or approximate/penalty BC imposition. (4) Error measured at a non-representative point rather than in a proper norm. (5) A consistent bug that still converges but at lower order — isolate via a manufactured solution (V&amp;V deep dive). The structured suspect-list itself is the high-value answer.</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 8.2</span>Stress at a sharp internal corner keeps rising as you refine. Walk through what you do.</summary><div class="qa-body">First recognize this as a singularity, not a convergence failure: linear elasticity predicts infinite stress at a zero-radius re-entrant corner, so refinement chases infinity — the local stress will never converge. Then change the question rather than the mesh: (1) if the corner is a modeling idealization of a real fillet, model the actual radius — stress becomes finite and converges; (2) if it's a crack, use fracture mechanics — extract stress-intensity factors / J-integral (which DO converge) instead of peak stress, using quarter-point elements (Part 4); (3) for assessment against allowables, use nominal stress with a stress-concentration factor Kt, or stress linearization (membrane+bending) per the applicable method, deliberately excluding the singular peak. Document that the peak is a singularity artifact. This judgment — knowing when refinement is futile — is exactly what distinguishes an FEA user from an FEA engineer.</div></details>
+
+<!-- PART 9 -->
+<h2 id="p9"><span class="secno">PART 9/10</span><span class="sec-title">Stress recovery, modeling guidance &amp; practical accuracy</span></h2>
+<p>Turning a converged displacement field into trustworthy stresses, and choosing models that are accurate by construction, is where theory meets daily practice.</p>
+
+<h3>9.1 Why stress needs recovery</h3>
+<p>Displacements are the primary unknowns and the most accurate output; stress is σ = C·B·u — a derivative of the interpolated field — so it's one order less accurate and discontinuous between elements. Recovery (sample at superconvergent Gauss points, extrapolate, average across elements) restores accuracy and continuity. Always be aware whether you're looking at averaged (nodal) or unaveraged (element) stress: unaveraged contours expose the true inter-element jumps and hence the discretization error — useful for diagnosis.</p>
+
+<h3>9.2 Modeling guidance that prevents errors by construction</h3>
+<ul>
+  <li>Use hex or TET10 (never TET4) in stress concentrations and plastic zones (Parts 3,7).</li>
+  <li>Put enough elements through bending thickness, or use elements designed to bend, to avoid shear locking (Part 7).</li>
+  <li>Capture geometry curvature with isoparametric (quadratic) edges to avoid the O(h) boundary error (Part 8).</li>
+  <li>Grade the mesh: fine at hotspots/fillets, coarse in bulk, with limited size growth ratio — accuracy where it matters, cost where it doesn't.</li>
+  <li>Always run a convergence study on the governing quantity, and recognize singular quantities that won't converge (Part 8).</li>
+</ul>
+
+<h3>9.3 The accuracy hierarchy (where error actually comes from)</h3>
+<div class="keyres">In real analyses, modeling idealizations — boundary conditions, material law, load representation — usually dominate the total error, often by more than the discretization (mesh) error that engineers fixate on. A perfectly converged mesh solving the wrong boundary conditions is precisely wrong.</div>
+<p>This is why verification (solving the equations right — mesh convergence, patch tests) and validation (solving the right equations — versus test data) are distinct and both necessary, the subject of the V&amp;V deep dive.</p>
+
+<h3>9.4 Practice — Part 9</h3>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.1</span>Your averaged nodal stress looks smooth and acceptable, but a reviewer asks to see unaveraged stress. Why, and what would it reveal?</summary><div class="qa-body">Averaging across elements sharing a node smooths the inter-element stress discontinuities — which can hide an under-resolved mesh by making a coarse, inaccurate field look clean. Unaveraged (element-by-element) stress shows the true jumps between adjacent elements; large jumps indicate the mesh hasn't resolved the stress gradient (high discretization error there), even though the averaged plot looked fine. The reviewer is checking that the smoothness is real convergence, not cosmetic averaging. If unaveraged stress shows big jumps at the location of interest, you refine until the jumps (and the averaged–unaveraged difference) shrink — this difference is essentially the ZZ error indicator (Part 8).</div></details>
+<details class="qa"><summary><span class="lvl p">PROBLEM 9.2</span>An analyst spends days refining the mesh to chase a 2% stress change but used a simplified "fixed" boundary where the real joint is flexible. Critique the effort allocation.</summary><div class="qa-body">The effort is mis-allocated: boundary-condition idealization typically dominates total error (§9.3), and an over-stiff "fixed" support where the real joint flexes can easily change the stress by far more than 2% — and in a non-conservative direction. Chasing a 2% mesh-convergence change while a potentially 10–30% BC error sits unexamined is polishing the wrong variable. Better: first bound the BC sensitivity (run flexible vs fixed support, or a sub/super-model that includes the joint stiffness), establish that the dominant uncertainty is controlled, and only then refine the mesh to the accuracy the decision needs. This reflects the verification-vs-validation discipline and good engineering judgment about where error actually lives.</div></details>
+
+<!-- PART 10 -->
+<h2 id="p10"><span class="secno">PART 10/10</span><span class="sec-title">Full worked problems — 1D end-to-end &amp; 2D CST</span></h2>
+<p>Two complete derivations to consolidate everything: a 1D bar solved by hand from physics to displacement, and the 2D constant-strain triangle stiffness from scratch.</p>
+
+<h3>10.1 Worked: two-element bar, fixed–free, end load</h3>
+<div class="wex"><div class="wex-h">Problem</div>
+<p>Bar length 2L, area A, modulus E, fixed at node 1, end load P at node 3, two equal linear elements (nodes 1–2–3, each length L).</p>
+<div class="wex-h">Solution</div>
+<ol class="deriv">
+  <li>Element stiffness (each): k = (EA/L)[[1,−1],[−1,1]] (Part 1).</li>
+  <li>Assemble into 3×3 global K (node 2 is shared, so its diagonal sums): K = (EA/L)[[1,−1,0],[−1,2,−1],[0,−1,1]].</li>
+  <li>Load vector f = [R₁, 0, P]ᵀ (R₁ = unknown reaction at the fixed node).</li>
+  <li>Apply BC u₁=0 by elimination — delete row/column 1, solve the 2×2 system for u₂,u₃: (EA/L)[[2,−1],[−1,1]][u₂,u₃]ᵀ = [0,P]ᵀ.</li>
+  <li>Solve: from row 2, −u₂+u₃ = PL/EA; from row 1, 2u₂−u₃ = 0 ⇒ u₃ = 2u₂. Substitute: u₂ = PL/EA, u₃ = 2PL/EA.</li>
+  <li>Check against exact: a bar under end load P has uniform strain P/EA, so u(x)=Px/EA ⇒ u(L)=PL/EA, u(2L)=2PL/EA. <strong>FEM is exact here</strong> (the exact solution is linear, which linear elements represent exactly) — a reassuring consistency check.</li>
+</ol>
+</div>
+
+<h3>10.2 Worked: the constant-strain triangle (CST) stiffness</h3>
+<div class="wex"><div class="wex-h">Setup</div>
+<p>3-node triangle, nodes at (xᵢ,yᵢ), linear shape functions Nᵢ = (aᵢ + bᵢx + cᵢy)/(2Δ), where Δ = triangle area and bᵢ, cᵢ are coordinate differences (b₁ = y₂−y₃, c₁ = x₃−x₂, cyclically).</p>
+<div class="wex-h">Derivation</div>
+<ol class="deriv">
+  <li>Strains ε = [∂u/∂x, ∂v/∂y, ∂u/∂y+∂v/∂x]ᵀ. Since the Nᵢ are linear, their derivatives bᵢ/(2Δ), cᵢ/(2Δ) are constant ⇒ <strong>constant strain</strong> over the element (hence "CST").</li>
+  <li>Build B (3×6): B = (1/2Δ)[[b₁,0,b₂,0,b₃,0],[0,c₁,0,c₂,0,c₃],[c₁,b₁,c₂,b₂,c₃,b₃]].</li>
+  <li>Material C: for plane stress, C = E/(1−ν²)·[[1,ν,0],[ν,1,0],[0,0,(1−ν)/2]].</li>
+  <li>Element stiffness: k_e = ∫ Bᵀ C B dΩ = Bᵀ C B · (t·Δ), where t = thickness. Because B and C are constant, the integral is just multiplication by the element volume tΔ — no Gauss points needed for the CST.</li>
+  <li>Result: a 6×6 symmetric stiffness relating the 6 nodal displacements to 6 nodal forces. Its null space contains the 3 rigid-body modes (2 translations + 1 rotation) — a check (math deep dive, Part 1).</li>
+</ol>
+<p><strong>Lesson:</strong> the CST is cheap and exact for constant-strain states but, having constant strain, is poor in bending and at gradients — the concrete reason linear triangles/tets are avoided in stress hotspots and quadratic elements preferred (Parts 3,7).</p>
+</div>
+
+<h3>10.3 Capstone problems</h3>
+<details class="qa"><summary><span class="lvl p">CAPSTONE C1</span>Derive, end to end, why a single CST cannot represent pure bending, and what that implies for meshing a beam with triangles.</summary><div class="qa-body">Pure bending requires strain that varies linearly through the depth (tension on one face, compression on the other, zero at the neutral axis). The CST has <em>constant</em> strain across the whole element (§10.2), so a single CST through the depth represents only the average strain — it cannot produce the linear variation, forcing a spurious shear/over-stiff response (shear locking's triangle cousin). Implication: meshing a beam with a few CSTs grossly over-predicts stiffness; you'd need many CSTs through the depth (expensive) to approximate the linear strain by piecewise constants, or far better, use linear-strain triangles (LST/6-node) or quadrilaterals/quadratics that represent bending strain directly. This is the derivation-level justification for "don't model bending regions with linear triangles."</div></details>
+<details class="qa"><summary><span class="lvl p">CAPSTONE C2</span>Assemble and reason about a 1D bar where the middle element has 10× the stiffness of the outer ones. What happens to conditioning and accuracy?</summary><div class="qa-body">Assembling three linear elements with stiffnesses k, 10k, k gives a global K whose entries span an order of magnitude; the stiff middle element dominates the corresponding rows. Physically the stiff segment barely strains while the soft ones carry the deformation — FEM captures this correctly. Numerically, the stiffness contrast raises the condition number κ(K) (math deep dive, Part 6): roughly proportional to the stiffness ratio times the usual mesh factor, so iterative solvers slow and round-off is amplified. Accuracy of displacements remains fine for this simple exact-linear case, but in larger models such contrasts (e.g. a soft gasket between steel parts) are a leading cause of ill-conditioning and noisy stress — mitigated by scaling DOFs, stronger preconditioners, or sometimes by modeling the very stiff part as a rigid constraint instead of a stiff element. The exercise links element-level modeling choices to global solver behavior.</div></details>
+<details class="qa"><summary><span class="lvl p">CAPSTONE C3</span>Tie the whole module together: trace a stress result from physics to number and name where each error enters.</summary><div class="qa-body">Physics → strong form (∇·σ+b=0) → weak form via integration by parts (Part 1,2; error: none yet, exact restatement) → discretize with shape functions (Part 3; error: interpolation/discretization, O(h^p)) → isoparametric mapping + Jacobian (Part 4; error: geometry approximation if straight edges on curved boundary, element distortion) → Gauss integration (Part 5; error: quadrature, and locking/hourglassing if wrong order, Part 7) → assemble + impose BCs (Part 6; error: constraint idealization — often the dominant one, Part 9) → solve Ku=f (math deep dive; error: round-off amplified by conditioning) → recover stress σ=CBu (Part 9; error: derivative loses one order, inter-element discontinuity) → interpret (Part 8; error: reading a singular peak, or wrong quantity). The headline judgment: boundary-condition and material idealization usually dominate mesh error — verify the numerics, but validate the model.</div></details>
+
+<div class="tip"><b>YOU'VE FINISHED DD-03</b>If you can derive the 1D weak form and bar stiffness, build the CST B-matrix, explain isoparametric Jacobians and the three pathologies, and state the convergence rates with the patch test, you have interview-grade FEA-core command. Next, continue to the <a href="deep-numerical.html">Numerical techniques deep dive</a> (solvers, time integration) and the nonlinear FEA deep dive. Quick-reference summary: <a href="mod-fea-core.html">MOD-03</a>.</div>
+
+<div class="pagenav" id="pagenav"></div>
+</main>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>
